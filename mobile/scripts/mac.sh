@@ -5,8 +5,9 @@
 #   mobile/scripts/mac.sh check          the Mac's Xcode, Rust and simulators (nothing sent)
 #   mobile/scripts/mac.sh core           build the core for every Apple device (build-core.sh)
 #   mobile/scripts/mac.sh test [kind]    build the core, then its tests: all, or macOS, iOS, tvOS or watchOS
+#   mobile/scripts/mac.sh probe          GLUE Probe built, signed, installed and opened on the paired iPhone (probe.sh)
 #   mobile/scripts/mac.sh devices        the iPhones, iPads, watches and TVs the Mac can install on
-#   mobile/scripts/mac.sh unlock         unlock the Mac's keychain for signing over SSH (asks for its password)
+#   mobile/scripts/mac.sh unlock         unlock the keychain in an SSH session (signing uses the logged-in session: gui.sh)
 #   mobile/scripts/mac.sh run '<cmd>'    any command in the Mac's copy of GLUE
 # Settings: MAC (an SSH host, default `glue-mac` from ~/.ssh/config), MAC_DIR (the copy's folder, default `glue`).
 set -eu
@@ -20,7 +21,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 # stay there until `run 'git clean'`-style tidying; the Mac's copy isn't a repository of its own.
 send() {
   cd "$ROOT"
-  git ls-files -co --exclude-standard -- crates mobile | tar -cf - -T - | ssh "$MAC" "mkdir -p '$DIR' && tar -xmf - -C '$DIR'"
+  git ls-files -co --exclude-standard -- crates mobile | tar -cf - -T - | ssh "$MAC" "mkdir -p '$DIR' && tar -xf - -C '$DIR'"
 }
 on() { ssh -t "$MAC" "zsh -lc 'cd \"$DIR\" && $1'"; }
 
@@ -30,8 +31,9 @@ case $cmd in
   check) ssh "$MAC" "zsh -lc 'sw_vers; xcodebuild -version; rustc --version; xcrun simctl list runtimes'" ;;
   core) send; on "sh mobile/scripts/build-core.sh" ;;
   test) send; on "sh mobile/scripts/build-core.sh && sh mobile/scripts/test-core.sh ${1:-}" ;;
+  probe) send; on "sh mobile/scripts/probe.sh" ;;
   devices) ssh "$MAC" "zsh -lc 'xcrun devicectl list devices'" ;;
   unlock) ssh -t "$MAC" "security unlock-keychain login.keychain-db" ;;
   run) send; on "$*" ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

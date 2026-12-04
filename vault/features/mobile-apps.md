@@ -7,7 +7,9 @@ adrs: [0057, 0210]
 # Mobile apps: iPhone, iPad, Apple TV, Apple Watch, CarPlay, Android
 
 ## Now (2026-12-04, step 0 begun)
-- **Spike 2 passed** (CI): the core runs on iPhone, Apple TV and Apple Watch simulators, and builds for Android with its Kotlin bindings.
+- **Spike 2 passed** (CI, then the user's Mac mini): the core runs on iPhone, Apple TV and Apple Watch simulators, and builds for Android with its Kotlin bindings.
+- **On the user's iPhone 17** (iOS 27.0.1): GLUE Probe (`mobile/apple/Probe`, a small SwiftUI app made by XcodeGen) built, signed with the free Personal Team, installed over Wi-Fi and opened, all from Windows (`mac.sh probe`). The core decoded a 3-minute WAV picked from Files in 0.13 s (about 1,400× real time).
+- **Signing over SSH** fails: each SSH session gets its own, locked keychain. `mobile/scripts/gui.sh` runs the signing build as a one-off launchd job in the Mac's logged-in session, whose keychain is open; the user stays logged in on the Mac.
 - **The core:** `crates/glue-mobile` (UniFFI 0.33): the version, a song decoded as GLUE Home decodes it, a set's length through the set mixer. Swift package `mobile/apple/GlueCore`; `mobile/scripts/build-core.sh` builds the XCFramework (macOS, iPhone, iPad, Apple TV, Apple Watch, devices and simulators), `test-core.sh` runs its Swift tests on each. CI (`.github/workflows/mobile.yml`, the `mobile` branch) does both, and builds the core for Android with its Kotlin bindings.
 - **Development stays on Windows** (the user, 2026-12-04): the Mac mini only builds and installs, driven over SSH by `mobile/scripts/mac.sh` (it sends the working tree's `crates/` and `mobile/`, then builds, tests or installs there). Devices are paired with the Mac and reached over Wi-Fi.
 - **The user's setup:** `mobile/README.md` (the Developer Program, the CarPlay request, the Mac mini, the devices, TestFlight's key).

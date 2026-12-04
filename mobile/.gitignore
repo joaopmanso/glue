@@ -3,3 +3,6 @@ apple/GlueCore/glue_mobileFFI.xcframework/
 apple/GlueCore/Sources/GlueCore/glue_mobile.swift
 apple/GlueCore/.build/
 apple/GlueCore/.swiftpm/
+# Made by XcodeGen and xcodebuild (mobile/scripts/probe.sh)
+apple/Probe/*.xcodeproj/
+apple/Probe/build/

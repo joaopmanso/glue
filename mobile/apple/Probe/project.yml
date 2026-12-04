@@ -1,0 +1,34 @@
+# GLUE Probe: the first app on a real iPhone (ADR 0210, step 0). It checks the whole path: Windows → the Mac → a signed
+# install over Wi-Fi, and GLUE's core decoding a song on the phone. XcodeGen makes GlueProbe.xcodeproj from this file
+# (`mobile/scripts/mac.sh probe`); the project itself isn't kept in git.
+# The signing team isn't here: mac.sh reads it from the Mac's Xcode account (a free Personal Team is enough).
+name: GlueProbe
+options:
+  bundleIdPrefix: io.github.joaopmanso
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  GlueCore:
+    path: ../GlueCore
+targets:
+  GlueProbe:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: GlueCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.joaopmanso.glue.probe
+        PRODUCT_NAME: GLUE Probe
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: >-
+          UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown
+          UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        SWIFT_VERSION: "5.0"

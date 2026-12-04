@@ -25,6 +25,8 @@ Newest first. Each entry: date, milestone, what changed, links.
   - spike 2 passed in CI: the core's Swift tests on iPhone, Apple TV and Apple Watch simulators, the core and its Kotlin bindings for Android (a release build isn't stripped: UniFFI needs its symbols);
   - `mobile/scripts/mac-setup.sh` (on the Mac: Homebrew, Xcode through `xcodes`, its platforms, Rust, Remote Login, Screen Sharing, no sleeping) and `mac-pair.sh` (on Windows: a key, `glue-mac` in ~/.ssh/config);
   - the user's Mac mini set up (macOS 27.0.1, Xcode 27.2, Rust 1.100.1, the iOS, tvOS and watchOS 27.2 simulators; the iPhone 17 paired, over Wi-Fi too), and spike 2 passed there from Windows: the core for all seven Apple targets, its tests on the Mac and on iPhone, Apple TV and Apple Watch simulators;
+  - GLUE Probe (`mobile/apple/Probe`, XcodeGen) on the user's iPhone 17 from Windows: `mac.sh probe` builds, signs (free Personal Team, read from the Mac's Xcode account), installs over Wi-Fi and opens it; the core decoded a 3-minute WAV in 0.13 s. Signing runs in the Mac's logged-in session (`mobile/scripts/gui.sh`, a one-off launchd job), as an SSH session's keychain stays locked;
+  - `mac.sh` keeps the files' dates when sending them, so the core isn't rebuilt when nothing changed;
   - `mac.sh test` builds the core before testing, and its SSH keeps the connection alive through a long, quiet build (one was reset).
 
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)

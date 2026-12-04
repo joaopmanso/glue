@@ -119,6 +119,17 @@ mobile/scripts/mac.sh test
 It sends the work, builds the core, and runs its tests on the Mac and on iPhone, Apple TV and Apple Watch simulators.
 It ends with "GlueCore: all tests passed". The first build takes a few minutes.
 
+### 5b. A first app on the iPhone, from Windows
+```sh
+mobile/scripts/mac.sh probe
+```
+It builds GLUE Probe, signs it with your Apple ID, installs it on the paired iPhone over Wi-Fi and opens it.
+- **Stay logged in on the Mac** (its screen can be off): signing needs the keychain, which only the logged-in session has
+  open. A remote session's stays locked, even after `mac.sh unlock`.
+- **The first time,** the iPhone asks you to trust your developer certificate: Settings → General → VPN & Device
+  Management → your Apple ID → Trust.
+- **With a free Apple ID** the app stops opening after 7 days: run it again.
+
 ### 6. Your devices, paired with the Mac (once each, at the Mac)
 - **iPhone and iPad:**
   - connect each to the Mac with a cable and tap Trust;
