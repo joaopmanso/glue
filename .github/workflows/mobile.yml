@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Rust (1.95 or later: tvOS and watchOS are tier 2 from there)
+      - name: 'Rust (1.95 or later, where tvOS and watchOS are tier 2)'
         run: |
           rustup update stable
           rustc --version
