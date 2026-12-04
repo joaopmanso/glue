@@ -88,6 +88,18 @@ and the [mobile apps](../features/mobile-apps.md) milestone. Claims not confirme
 - **An Apple Developer Program membership** (US$99/year) is needed for TestFlight and for the CarPlay entitlement.
   https://developer.apple.com/programs/enroll/
 
+## Without the paid membership (a free Apple ID in Xcode)
+- Xcode installs on your own devices with a free Apple ID: a "Personal Team".
+  - The provisioning profile expires after **7 days**: build and install again.
+  - At most **10 App IDs** at a time (each expiring after 7 days), **3 test devices per platform**, and 3 apps per
+    device.
+  - No distribution: no TestFlight, no App Store.
+  - Sources: https://developer.apple.com/support/compare-memberships,
+    https://developer.apple.com/forums/thread/733928
+  - **[UNVERIFIED]:** which capabilities a Personal Team can't use. iCloud and push notifications are known not to
+    work; whether App Groups work needs checking.
+- **CarPlay** needs the membership: its entitlement is granted to a developer account.
+
 ## Android
 - **Phones and tablets:** the same Tauri 2 app.
 - **Android Auto,** the counterpart of CarPlay, takes a media app through a `MediaLibraryService` (Media3), with no

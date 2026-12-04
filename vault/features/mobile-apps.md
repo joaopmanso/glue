@@ -26,8 +26,9 @@ The plan is [ADR 0210](../adr/0210-apps-one-rust-core-web-ui-on-phones-native-sw
 
 ## Plan (each step shipped through TestFlight and checked on the user's devices)
 0. **Foundations** (the user, with step-by-step help):
-   - The Apple Developer Program (US$99/year).
-   - **The CarPlay Audio entitlement request,** sent on day one: Apple's answer takes weeks.
+   - A free Apple ID in Xcode to begin with (7-day installs, no TestFlight; the user's choice, 2026-12-04). The Apple
+     Developer Program (US$99/year) a few weeks before CarPlay, then the CarPlay Audio entitlement request: Apple's
+     answer takes weeks.
    - The App ID and bundle IDs (`…glue`, `.watchkitapp`, `.tv`), an App Group, App Store Connect's app record, an API
      key for CI.
    - The Mac mini: Xcode, Rust's Apple targets, the iPhone and iPad registered.

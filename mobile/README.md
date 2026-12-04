@@ -16,27 +16,34 @@ The plan is [ADR 0210](../vault/adr/0210-apps-one-rust-core-web-ui-on-phones-nat
 ## Setting up (once, on the Mac mini)
 Each step says why. Ask in the session if anything looks different from what's described.
 
-### 1. The Apple Developer Program (US$99 a year)
-Needed for TestFlight, for putting apps on your devices for more than a week, and for CarPlay.
-- Enrol at https://developer.apple.com/programs/enroll/ with your Apple ID.
-- **As an individual,** the apps show your own name as the developer. That's quickest: usually within a day.
-- **As an organisation,** they show the company's name. You need a D-U-N-S number, and it takes days to weeks.
+### 1. Start free: your own Apple ID in Xcode (no membership)
+Xcode installs apps on your own devices, over the cable or Wi-Fi, with a free Apple ID (a "Personal Team").
+- **Each install lasts 7 days:** run it from Xcode again to renew it.
+- **At most 3 apps per device,** and 10 app IDs a week.
+- **No TestFlight:** installs are from the Mac only.
+- **No CarPlay:** its entitlement needs the paid membership and Apple's approval.
+- Some capabilities (iCloud, push notifications) aren't available either. GLUE doesn't need them at first.
 
-### 2. Ask for CarPlay, straight away
-Apple grants CarPlay by hand, per app type, and it can take weeks. Without it, CarPlay doesn't show the app, not even
-in the simulator.
-- Go to https://developer.apple.com/contact/carplay/ (signed in, after step 1).
-- Choose **Audio**.
-- Describe GLUE: "a music library and DJ set player: the user's own music collection, playlists and mixed sets, played
-  from the phone or streamed from their own computer".
-- Agree to the CarPlay Entitlement Addendum.
-- Apple's answer arrives by email. Tell the session when it does.
+That's enough for the first steps: the iPhone and iPad app, then the watch and the TV.
+
+### 2. Later: the Apple Developer Program (US$99 a year), and CarPlay
+Needed for TestFlight, installs that last, and CarPlay. Join a few weeks before the CarPlay step, because Apple's CarPlay
+approval can take weeks.
+- **Enrol** at https://developer.apple.com/programs/enroll/ with your Apple ID.
+  - As an individual, the apps show your own name: usually done within a day.
+  - As an organisation, they show the company's name, need a D-U-N-S number, and take days to weeks.
+- **Then ask for CarPlay** at https://developer.apple.com/contact/carplay/:
+  - choose **Audio**;
+  - describe GLUE as "a music library and DJ set player: the user's own music collection, playlists and mixed sets,
+    played from the phone or streamed from their own computer";
+  - agree to the CarPlay Entitlement Addendum;
+  - Apple answers by email.
 
 ### 3. The Mac
 1. macOS up to date (System Settings → General → Software Update).
 2. **Xcode** from the Mac App Store (large). Open it once and let it install its components.
 3. In Xcode → Settings → **Components**, add the **iOS, watchOS and tvOS** platforms (simulators included).
-4. Xcode → Settings → **Accounts**: add your Apple ID (the one enrolled in step 1).
+4. Xcode → Settings → **Accounts**: add your Apple ID (a free one is fine to start).
 5. In Terminal:
    ```sh
    xcode-select --install                    # command-line tools (if it says they're there, fine)
@@ -69,7 +76,7 @@ It ends with "GlueCore: all tests passed". CI runs the same on every push, so th
 - **Which Apple Watch is it?** Settings → General → About → Model. Tell the session: watches before Series 9 (and the
   first SE and Ultra) need an extra build of the core.
 
-### 6. TestFlight (for later in step 0)
+### 6. TestFlight (once you have the membership)
 - Install **TestFlight** from the App Store on the iPhone, the iPad and the Apple TV. The watch app comes with the
   iPhone's.
 - In App Store Connect (https://appstoreconnect.apple.com), create an **API key** under Users and Access → Integrations
