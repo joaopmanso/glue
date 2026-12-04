@@ -19,7 +19,9 @@ Newest first. Each entry: date, milestone, what changed, links.
   - `mobile/apple/GlueCore`, a Swift package over the XCFramework, with XCTest;
   - `mobile/scripts/build-core.sh` and `test-core.sh`;
   - `.github/workflows/mobile.yml`: the core's tests on macOS and on iPhone, Apple TV and Apple Watch simulators; the core for Android and its Kotlin bindings;
-  - `mobile/README.md`, the user's setup guide.
+  - `mobile/README.md`, the user's setup guide;
+  - development stays on Windows: `mobile/scripts/mac.sh` drives the Mac mini over SSH (send, build, test, devices, unlock), and the guide sets up Remote Login, a key and the devices' Wi-Fi pairing;
+  - a free Apple ID to begin with, the membership before CarPlay.
 
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)
 - **Why:** the user: selecting a song zoomed in past its start, then moving it, jumped to its start; the menu's round

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Drives the Mac mini from this Windows computer over SSH (ADR 0210): development stays here, the Mac only builds.
+# Each command first sends this working tree's crates/ and mobile/ to the Mac as they are (committed or not), then
+# runs there in a login shell (so Rust and Xcode are on its path). From Git Bash:
+#   mobile/scripts/mac.sh check          the Mac's Xcode, Rust and simulators (nothing sent)
+#   mobile/scripts/mac.sh core           build the core for every Apple device (build-core.sh)
+#   mobile/scripts/mac.sh test [kind]    its tests: all, or macOS, iOS, tvOS or watchOS (test-core.sh)
+#   mobile/scripts/mac.sh devices        the iPhones, iPads, watches and TVs the Mac can install on
+#   mobile/scripts/mac.sh unlock         unlock the Mac's keychain for signing over SSH (asks for its password)
+#   mobile/scripts/mac.sh run '<cmd>'    any command in the Mac's copy of GLUE
+# Settings: MAC (an SSH host, default `glue-mac` from ~/.ssh/config), MAC_DIR (the copy's folder, default `glue`).
+set -eu
+MAC=${MAC:-glue-mac}
+DIR=${MAC_DIR:-glue}
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+
+# This working tree's files under these folders (tracked and new, not ignored) to the Mac's copy. Files deleted here
+# stay there until `run 'git clean'`-style tidying; the Mac's copy isn't a repository of its own.
+send() {
+  cd "$ROOT"
+  git ls-files -co --exclude-standard -- crates mobile | tar -cf - -T - | ssh "$MAC" "mkdir -p '$DIR' && tar -xmf - -C '$DIR'"
+}
+on() { ssh -t "$MAC" "zsh -lc 'cd \"$DIR\" && $1'"; }
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+case $cmd in
+  check) ssh "$MAC" "zsh -lc 'sw_vers; xcodebuild -version; rustc --version; xcrun simctl list runtimes'" ;;
+  core) send; on "sh mobile/scripts/build-core.sh" ;;
+  test) send; on "sh mobile/scripts/test-core.sh ${1:-}" ;;
+  devices) ssh "$MAC" "zsh -lc 'xcrun devicectl list devices'" ;;
+  unlock) ssh -t "$MAC" "security unlock-keychain login.keychain-db" ;;
+  run) send; on "$*" ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
+esac

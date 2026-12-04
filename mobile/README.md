@@ -6,21 +6,33 @@ The plan is [ADR 0210](../vault/adr/0210-apps-one-rust-core-web-ui-on-phones-nat
 - **On phones and tablets,** the website's UI in Tauri 2.
 - **Native Swift** for CarPlay, the watch and the TV.
 
+## How development works
+- **Everything is written, run and tested on the Windows computer:** the Rust core, the website's UI, the docs.
+- **The Mac mini only builds and installs.** Xcode exists only for macOS, and Apple offers no way to compile for its
+  devices from Windows. So the Windows computer drives the Mac over SSH, the Mac's built-in remote login.
+- **`mobile/scripts/mac.sh`** sends the work as it is to the Mac, and runs the build, the tests or an install there.
+  The output comes back here.
+- **The devices are paired with the Mac** (a cable once, then Wi-Fi), so an install goes Windows → Mac → iPhone without
+  touching the Mac.
+- **The Mac's screen is needed only now and then** (Xcode's sign-in, a simulator's picture). macOS has Screen Sharing
+  built in, so a VNC viewer on Windows opens it.
+
 ## What's here
 - `apple/GlueCore`: the core as a Swift package. The Apple apps depend on it.
-- `scripts/build-core.sh`: builds the core for every Apple device into `apple/GlueCore` (on a Mac).
+- `scripts/build-core.sh`: builds the core for every Apple device into `apple/GlueCore` (on the Mac).
 - `scripts/test-core.sh`: the package's tests on the Mac, then on iPhone, Apple TV and Apple Watch simulators.
-- CI: `.github/workflows/mobile.yml` does both on GitHub's Macs, and builds the core for Android, on every push to the
+- `scripts/mac.sh`: runs those (and installs, later) on the Mac mini from Windows.
+- CI: `.github/workflows/mobile.yml` builds and tests the core on GitHub's Macs and for Android, on every push to the
   `mobile` branch.
 
-## Setting up (once, on the Mac mini)
+## Setting up (once)
 Each step says why. Ask in the session if anything looks different from what's described.
 
 ### 1. Start free: your own Apple ID in Xcode (no membership)
 Xcode installs apps on your own devices, over the cable or Wi-Fi, with a free Apple ID (a "Personal Team").
-- **Each install lasts 7 days:** run it from Xcode again to renew it.
+- **Each install lasts 7 days:** install again to renew it.
 - **At most 3 apps per device,** and 10 app IDs a week.
-- **No TestFlight:** installs are from the Mac only.
+- **No TestFlight:** installs come from the Mac only.
 - **No CarPlay:** its entitlement needs the paid membership and Apple's approval.
 - Some capabilities (iCloud, push notifications) aren't available either. GLUE doesn't need them at first.
 
@@ -39,51 +51,67 @@ approval can take weeks.
   - agree to the CarPlay Entitlement Addendum;
   - Apple answers by email.
 
-### 3. The Mac
+### 3. The Mac mini (sitting at it, about an hour, mostly downloads)
 1. macOS up to date (System Settings → General → Software Update).
 2. **Xcode** from the Mac App Store (large). Open it once and let it install its components.
-3. In Xcode → Settings → **Components**, add the **iOS, watchOS and tvOS** platforms (simulators included).
-4. Xcode → Settings → **Accounts**: add your Apple ID (a free one is fine to start).
-5. In Terminal:
+3. Xcode → Settings → **Components**: add the **iOS, watchOS and tvOS** platforms (simulators included).
+4. Xcode → Settings → **Accounts**: add your Apple ID (a free one is fine).
+5. **Let Windows in:** System Settings → General → **Sharing**:
+   - turn on **Remote Login** (that's SSH);
+   - turn on **Screen Sharing** (for the occasional look at its screen);
+   - note the address Remote Login shows, like `ssh yourname@Your-Mac-mini.local`.
+6. **Keep it awake:** System Settings → Energy, turn on "Prevent automatic sleeping when the display is off" and "Wake
+   for network access".
+7. In Terminal:
    ```sh
    xcode-select --install                    # command-line tools (if it says they're there, fine)
-   curl https://sh.rustup.rs -sSf | sh       # Rust; then open a new Terminal
-   rustup update stable                      # 1.95 or later
-   brew install node                         # Homebrew from https://brew.sh first, if you don't have it
+   curl https://sh.rustup.rs -sSf | sh       # Rust: accept the defaults
    ```
-6. Get GLUE:
-   ```sh
-   git clone https://github.com/joaopmanso/glue.git && cd glue && git switch mobile
-   ```
+   Close and reopen Terminal, then `rustc --version` should say 1.95 or later.
 
-### 4. Check the core runs on every Apple device (spike 2)
+### 4. Windows: a key to reach the Mac without a password
+In Git Bash on the Windows computer, with the address from step 3.5:
 ```sh
-sh mobile/scripts/build-core.sh    # a few minutes the first time
-sh mobile/scripts/test-core.sh     # the Mac, then iPhone, Apple TV and Apple Watch simulators
+ssh-keygen -t ed25519 -f ~/.ssh/glue_mac         # Enter for no passphrase, or set one
+cat ~/.ssh/glue_mac.pub | ssh yourname@Your-Mac-mini.local 'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
 ```
-It ends with "GlueCore: all tests passed". CI runs the same on every push, so this is a check that your Mac is ready.
+That asks for the Mac's password this once. Then add this to `~/.ssh/config` on Windows, so the scripts can say
+`glue-mac`:
+```
+Host glue-mac
+  HostName Your-Mac-mini.local
+  User yourname
+  IdentityFile ~/.ssh/glue_mac
+```
+Check it: `mobile/scripts/mac.sh check` prints the Mac's macOS, Xcode, Rust and simulators.
 
-### 5. Your devices, for testing straight from Xcode
+### 5. The core on every Apple device, from Windows (spike 2)
+```sh
+mobile/scripts/mac.sh test
+```
+It sends the work, builds the core, and runs its tests on the Mac and on iPhone, Apple TV and Apple Watch simulators.
+It ends with "GlueCore: all tests passed". The first build takes a few minutes.
+
+### 6. Your devices, paired with the Mac (once each, at the Mac)
 - **iPhone and iPad:**
-  - connect each with a cable and tap Trust;
-  - then on the device, Settings → Privacy & Security → **Developer Mode** → on (it restarts);
-  - in Xcode, Window → Devices and Simulators shows them.
-- **Apple Watch:** with its iPhone connected, the watch appears in Devices and Simulators. Turn on Developer Mode on the
-  watch too (Settings → Privacy & Security).
+  - connect each to the Mac with a cable and tap Trust;
+  - on the device, Settings → Privacy & Security → **Developer Mode** → on (it restarts);
+  - in Xcode → Window → **Devices and Simulators**, select it and tick **Connect via network**;
+  - after that, it can be anywhere on the same Wi-Fi.
+- **Apple Watch:** it appears under its iPhone in Devices and Simulators. Turn on Developer Mode on the watch too
+  (Settings → Privacy & Security).
 - **Apple TV:**
   - on the TV, Settings → Remotes and Devices → Remote App and Devices;
-  - in Xcode, Devices and Simulators shows "Pair": enter the code it shows on the TV.
+  - in Devices and Simulators, choose **Pair** and enter the code the TV shows.
+- From Windows, `mobile/scripts/mac.sh devices` lists them all.
 - **Which Apple Watch is it?** Settings → General → About → Model. Tell the session: watches before Series 9 (and the
   first SE and Ultra) need an extra build of the core.
 
-### 6. TestFlight (once you have the membership)
+### 7. TestFlight (once you have the membership)
 - Install **TestFlight** from the App Store on the iPhone, the iPad and the Apple TV. The watch app comes with the
   iPhone's.
-- In App Store Connect (https://appstoreconnect.apple.com), create an **API key** under Users and Access → Integrations
-  → App Store Connect API, role **App Manager**. Download the `.p8` file (it can only be downloaded once). Note the
-  Key ID and the Issuer ID.
-- Add them to the repo's GitHub secrets (Settings → Secrets and variables → Actions):
-  - `ASC_KEY_ID`;
-  - `ASC_ISSUER_ID`;
-  - `ASC_KEY_P8`, the file's text.
-  CI then uploads every build of the `mobile` branch to TestFlight, and your devices offer it within minutes.
+- In App Store Connect (https://appstoreconnect.apple.com), create an **API key**:
+  - under Users and Access → Integrations → App Store Connect API, role **App Manager**;
+  - download the `.p8` file (it can only be downloaded once);
+  - note the Key ID and the Issuer ID.
+- Keep them on the Mac. The upload is a step of `mac.sh` once the app exists.
