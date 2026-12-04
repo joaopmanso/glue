@@ -35,4 +35,4 @@ opt-level = 3
 [profile.release]
 lto = true
 codegen-units = 1
-strip = true
+# Not stripped: UniFFI reads its bindings from the library's symbols (the apps strip when Xcode or Gradle links them).
