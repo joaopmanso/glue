@@ -51,7 +51,23 @@ approval can take weeks.
   - agree to the CarPlay Entitlement Addendum;
   - Apple answers by email.
 
-### 3. The Mac mini (sitting at it, about an hour, mostly downloads)
+### 3. The Mac mini: one script (sitting at it, about an hour, mostly Xcode's download)
+In the Mac's Terminal:
+```sh
+curl -fsSL https://raw.githubusercontent.com/joaopmanso/glue/mobile/mobile/scripts/mac-setup.sh -o mac-setup.sh
+bash mac-setup.sh
+```
+It asks for the Mac's password, and for your Apple ID to download Xcode. It installs and sets up:
+- Homebrew and Apple's command-line tools;
+- Xcode, and its iPhone, Apple Watch and Apple TV platforms;
+- Rust;
+- Remote Login and Screen Sharing, and no sleeping.
+
+It ends by listing what's left by hand (signing in to Xcode, pairing the devices) and the command to run on Windows
+next. If any step fails, the manual way is below.
+
+<details><summary>The same by hand</summary>
+
 1. macOS up to date (System Settings → General → Software Update).
 2. **Xcode** from the Mac App Store (large). Open it once and let it install its components.
 3. Xcode → Settings → **Components**: add the **iOS, watchOS and tvOS** platforms (simulators included).
@@ -68,9 +84,20 @@ approval can take weeks.
    curl https://sh.rustup.rs -sSf | sh       # Rust: accept the defaults
    ```
    Close and reopen Terminal, then `rustc --version` should say 1.95 or later.
+</details>
 
 ### 4. Windows: a key to reach the Mac without a password
-In Git Bash on the Windows computer, with the address from step 3.5:
+In Git Bash on the Windows computer, with the address `mac-setup.sh` printed at its end:
+```sh
+mobile/scripts/mac-pair.sh yourname@Your-Mac-mini.local
+```
+It makes a key for this computer, adds it to the Mac (asking the Mac's password this once), and names the Mac
+`glue-mac` for the other scripts. Check it: `mobile/scripts/mac.sh check` prints the Mac's macOS, Xcode, Rust and
+simulators.
+
+<details><summary>The same by hand</summary>
+
+In Git Bash, with the address from step 3.5:
 ```sh
 ssh-keygen -t ed25519 -f ~/.ssh/glue_mac         # Enter for no passphrase, or set one
 cat ~/.ssh/glue_mac.pub | ssh yourname@Your-Mac-mini.local 'mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
@@ -83,7 +110,7 @@ Host glue-mac
   User yourname
   IdentityFile ~/.ssh/glue_mac
 ```
-Check it: `mobile/scripts/mac.sh check` prints the Mac's macOS, Xcode, Rust and simulators.
+</details>
 
 ### 5. The core on every Apple device, from Windows (spike 2)
 ```sh
