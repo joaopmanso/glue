@@ -23,8 +23,10 @@ and the [mobile apps](../features/mobile-apps.md) milestone. Claims not confirme
   - The Rust is packaged for Xcode as an XCFramework, by hand with `xcodebuild -create-xcframework` or with
     `cargo-swift`.
   - Sources: https://github.com/mozilla/uniffi-rs, https://docs.rs/crate/uniffi/latest
-  - **[UNVERIFIED]** watchOS and tvOS aren't named in UniFFI's docs. The bindings are plain Swift over a C ABI, so
-    nothing platform-specific is expected. A spike confirms it.
+  - **Confirmed 2026-12-04** (spike 2, CI run on b26df23): the core (`glue-audio`, `glue-sets`) built for iOS, tvOS and
+    watchOS (devices and simulators) with Rust stable, and its Swift tests passed on iPhone, Apple TV and Apple Watch
+    simulators. The same core built for Android (arm64, x86_64) with its Kotlin bindings. A release build must not be
+    stripped: UniFFI reads its bindings from the library's symbols.
 
 ## Web views
 - **tvOS has no web view.** WKWebView was never offered on Apple TV. UIWebView is private there, and apps using it are

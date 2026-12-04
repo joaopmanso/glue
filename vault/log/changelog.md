@@ -22,6 +22,7 @@ Newest first. Each entry: date, milestone, what changed, links.
   - `mobile/README.md`, the user's setup guide;
   - development stays on Windows: `mobile/scripts/mac.sh` drives the Mac mini over SSH (send, build, test, devices, unlock), and the guide sets up Remote Login, a key and the devices' Wi-Fi pairing;
   - a free Apple ID to begin with, the membership before CarPlay;
+  - spike 2 passed in CI: the core's Swift tests on iPhone, Apple TV and Apple Watch simulators, the core and its Kotlin bindings for Android (a release build isn't stripped: UniFFI needs its symbols);
   - `mobile/scripts/mac-setup.sh` (on the Mac: Homebrew, Xcode through `xcodes`, its platforms, Rust, Remote Login, Screen Sharing, no sleeping) and `mac-pair.sh` (on Windows: a key, `glue-mac` in ~/.ssh/config). Not yet run on a Mac.
 
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)

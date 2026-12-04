@@ -7,6 +7,7 @@ adrs: [0057, 0210]
 # Mobile apps: iPhone, iPad, Apple TV, Apple Watch, CarPlay, Android
 
 ## Now (2026-12-04, step 0 begun)
+- **Spike 2 passed** (CI): the core runs on iPhone, Apple TV and Apple Watch simulators, and builds for Android with its Kotlin bindings.
 - **The core:** `crates/glue-mobile` (UniFFI 0.33): the version, a song decoded as GLUE Home decodes it, a set's length through the set mixer. Swift package `mobile/apple/GlueCore`; `mobile/scripts/build-core.sh` builds the XCFramework (macOS, iPhone, iPad, Apple TV, Apple Watch, devices and simulators), `test-core.sh` runs its Swift tests on each. CI (`.github/workflows/mobile.yml`, the `mobile` branch) does both, and builds the core for Android with its Kotlin bindings.
 - **Development stays on Windows** (the user, 2026-12-04): the Mac mini only builds and installs, driven over SSH by `mobile/scripts/mac.sh` (it sends the working tree's `crates/` and `mobile/`, then builds, tests or installs there). Devices are paired with the Mac and reached over Wi-Fi.
 - **The user's setup:** `mobile/README.md` (the Developer Program, the CarPlay request, the Mac mini, the devices, TestFlight's key).

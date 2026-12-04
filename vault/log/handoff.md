@@ -35,7 +35,7 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
   - the website's UI in Tauri 2 on phones and tablets;
   - native Swift for CarPlay, the watch and the TV;
   - CI builds to TestFlight.
-- **Begun (branch `mobile`, not merged):** step 0. The core (`crates/glue-mobile`) as a Swift package and an Android library, tested by CI on iPhone, Apple TV and Apple Watch simulators (spike 2). The user's setup guide is `mobile/README.md`. The code map isn't refreshed on the branch: refresh it when merging.
+- **Begun (branch `mobile`, not merged):** step 0. The core (`crates/glue-mobile`) as a Swift package and an Android library, tested by CI on iPhone, Apple TV and Apple Watch simulators: **spike 2 passed**, and Android builds with its Kotlin bindings. The user's setup guide is `mobile/README.md`. The code map isn't refreshed on the branch: refresh it when merging.
 - **Waiting on the user:**
   - setting up the Mac mini: `mac-setup.sh` on the Mac, then `mac-pair.sh` on Windows, signing in to Xcode and pairing the devices (mobile/README.md steps 3 to 6); then `mobile/scripts/mac.sh test` (`mac-setup.sh` is untested: its `xcodes` flags and the Remote Login fallback are **[UNVERIFIED]**);
   - the repo made private while the site keeps its address: proposed (rename this repo, a new public `glue` with the built site and GLUE Home's releases); not done without the go-ahead;
