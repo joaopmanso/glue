@@ -1,6 +1,6 @@
 #!/bin/sh
 # Runs GlueCore's Swift tests on this Mac, then on an iPhone, an Apple TV and an Apple Watch simulator (ADR 0210,
-# step 0, spike 2). Needs mobile/scripts/build-core.sh first.
+# step 0, spike 2). Needs mobile/scripts/build-core.sh first (`mac.sh test` runs both).
 #   mobile/scripts/test-core.sh            # all of them
 #   mobile/scripts/test-core.sh watchOS    # one kind: macOS, iOS, tvOS or watchOS
 set -eu

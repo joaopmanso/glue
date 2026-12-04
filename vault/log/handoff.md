@@ -37,7 +37,7 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
   - CI builds to TestFlight.
 - **Begun (branch `mobile`, not merged):** step 0. The core (`crates/glue-mobile`) as a Swift package and an Android library, tested by CI on iPhone, Apple TV and Apple Watch simulators: **spike 2 passed**, and Android builds with its Kotlin bindings. The user's setup guide is `mobile/README.md`. The code map isn't refreshed on the branch: refresh it when merging.
 - **Waiting on the user:**
-  - setting up the Mac mini: `mac-setup.sh` on the Mac, then `mac-pair.sh` on Windows, signing in to Xcode and pairing the devices (mobile/README.md steps 3 to 6); then `mobile/scripts/mac.sh test` (`mac-setup.sh` is untested: its `xcodes` flags and the Remote Login fallback are **[UNVERIFIED]**);
+  - the Mac mini is set up and reachable as `glue-mac` (Xcode 27.2, Rust 1.100.1, the three simulators; the iPhone 17 paired over Wi-Fi), and `mobile/scripts/mac.sh test` passes from Windows; still to pair: the iPad, the Apple Watch and the Apple TV (mobile/README.md step 6);
   - the repo made private while the site keeps its address: proposed (rename this repo, a new public `glue` with the built site and GLUE Home's releases); not done without the go-ahead;
   - later: the Apple Developer Program membership and the CarPlay entitlement request;
   - which Apple Watch (the chip);

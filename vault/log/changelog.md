@@ -23,7 +23,9 @@ Newest first. Each entry: date, milestone, what changed, links.
   - development stays on Windows: `mobile/scripts/mac.sh` drives the Mac mini over SSH (send, build, test, devices, unlock), and the guide sets up Remote Login, a key and the devices' Wi-Fi pairing;
   - a free Apple ID to begin with, the membership before CarPlay;
   - spike 2 passed in CI: the core's Swift tests on iPhone, Apple TV and Apple Watch simulators, the core and its Kotlin bindings for Android (a release build isn't stripped: UniFFI needs its symbols);
-  - `mobile/scripts/mac-setup.sh` (on the Mac: Homebrew, Xcode through `xcodes`, its platforms, Rust, Remote Login, Screen Sharing, no sleeping) and `mac-pair.sh` (on Windows: a key, `glue-mac` in ~/.ssh/config). Not yet run on a Mac.
+  - `mobile/scripts/mac-setup.sh` (on the Mac: Homebrew, Xcode through `xcodes`, its platforms, Rust, Remote Login, Screen Sharing, no sleeping) and `mac-pair.sh` (on Windows: a key, `glue-mac` in ~/.ssh/config);
+  - the user's Mac mini set up (macOS 27.0.1, Xcode 27.2, Rust 1.100.1, the iOS, tvOS and watchOS 27.2 simulators; the iPhone 17 paired, over Wi-Fi too), and spike 2 passed there from Windows: the core for all seven Apple targets, its tests on the Mac and on iPhone, Apple TV and Apple Watch simulators;
+  - `mac.sh test` builds the core before testing, and its SSH keeps the connection alive through a long, quiet build (one was reset).
 
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)
 - **Why:** the user: selecting a song zoomed in past its start, then moving it, jumped to its start; the menu's round

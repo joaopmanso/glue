@@ -4,13 +4,15 @@
 # runs there in a login shell (so Rust and Xcode are on its path). From Git Bash:
 #   mobile/scripts/mac.sh check          the Mac's Xcode, Rust and simulators (nothing sent)
 #   mobile/scripts/mac.sh core           build the core for every Apple device (build-core.sh)
-#   mobile/scripts/mac.sh test [kind]    its tests: all, or macOS, iOS, tvOS or watchOS (test-core.sh)
+#   mobile/scripts/mac.sh test [kind]    build the core, then its tests: all, or macOS, iOS, tvOS or watchOS
 #   mobile/scripts/mac.sh devices        the iPhones, iPads, watches and TVs the Mac can install on
 #   mobile/scripts/mac.sh unlock         unlock the Mac's keychain for signing over SSH (asks for its password)
 #   mobile/scripts/mac.sh run '<cmd>'    any command in the Mac's copy of GLUE
 # Settings: MAC (an SSH host, default `glue-mac` from ~/.ssh/config), MAC_DIR (the copy's folder, default `glue`).
 set -eu
 MAC=${MAC:-glue-mac}
+# Keep-alives: a long build can print nothing for minutes, and an idle connection gets dropped.
+ssh() { command ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=8 "$@"; }
 DIR=${MAC_DIR:-glue}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
@@ -27,9 +29,9 @@ cmd=${1:-}
 case $cmd in
   check) ssh "$MAC" "zsh -lc 'sw_vers; xcodebuild -version; rustc --version; xcrun simctl list runtimes'" ;;
   core) send; on "sh mobile/scripts/build-core.sh" ;;
-  test) send; on "sh mobile/scripts/test-core.sh ${1:-}" ;;
+  test) send; on "sh mobile/scripts/build-core.sh && sh mobile/scripts/test-core.sh ${1:-}" ;;
   devices) ssh "$MAC" "zsh -lc 'xcrun devicectl list devices'" ;;
   unlock) ssh -t "$MAC" "security unlock-keychain login.keychain-db" ;;
   run) send; on "$*" ;;
-  *) sed -n '2,13p' "$0"; exit 1 ;;
+  *) sed -n '2,11p' "$0"; exit 1 ;;
 esac
