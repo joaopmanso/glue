@@ -1,0 +1,5 @@
+# Made by mobile/scripts/build-core.sh from crates/glue-mobile (ADR 0210)
+apple/GlueCore/glue_mobileFFI.xcframework/
+apple/GlueCore/Sources/GlueCore/glue_mobile.swift
+apple/GlueCore/.build/
+apple/GlueCore/.swiftpm/

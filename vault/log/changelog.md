@@ -5,6 +5,22 @@ updated: 2026-11-27
 
 Newest first. Each entry: date, milestone, what changed, links.
 
+## 2026-12-04 · The mobile apps planned (ADR 0210 accepted; M11; branch `mobile`)
+- **Why:** the user asked for iOS and Android apps, with CarPlay, Apple Watch and Apple TV essential, tested through
+  TestFlight.
+- **Added:**
+  - research/mobile-apps.md: Rust's tvOS and watchOS targets tier 2 since 1.95; no web view on tvOS or watchOS;
+    CarPlay's entitlement; TestFlight; Tauri's generated Xcode project;
+  - ADR 0210, accepted by the user ("you can accept the plan and start working on it … keep this work on a separate branch");
+  - features/mobile-apps.md;
+  - roadmap M11.
+- **Step 0 begun (branch `mobile`):**
+  - `crates/glue-mobile` (UniFFI 0.33): `core_version`, `probe_song` (`glue_audio::decode_song`), `set_length` (`glue_sets::Mixer`), with Rust tests;
+  - `mobile/apple/GlueCore`, a Swift package over the XCFramework, with XCTest;
+  - `mobile/scripts/build-core.sh` and `test-core.sh`;
+  - `.github/workflows/mobile.yml`: the core's tests on macOS and on iPhone, Apple TV and Apple Watch simulators; the core for Android and its Kotlin bindings;
+  - `mobile/README.md`, the user's setup guide.
+
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)
 - **Why:** the user: selecting a song zoomed in past its start, then moving it, jumped to its start; the menu's round
   icons should look more professional.

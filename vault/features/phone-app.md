@@ -12,7 +12,7 @@ GLUE on a phone, in its browser for now:
 - preview songs, streamed from the computer's GLUE Home;
 - download chosen playlists to play offline.
 There's no analysis on the phone. Store apps come later: Tauri 2 mobile, with Capacitor as the
-fallback.
+fallback. They're planned in [mobile apps](mobile-apps.md) (M11, ADR 0210).
 
 ## Behaviour (planned, [ADR 0057](../adr/0057-keep-the-stack-fix-the-architecture.md) phase 4)
 - **The cloud view becomes playable:**

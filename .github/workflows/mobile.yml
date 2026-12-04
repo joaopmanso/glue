@@ -1,0 +1,70 @@
+# GLUE's apps (ADR 0210): the shared core (crates/glue-mobile) built for every Apple device and for Android, and its
+# Swift tests run on macOS and on iPhone, Apple TV and Apple Watch simulators. Nothing is signed or shipped yet: that
+# comes with the Apple Developer account (TestFlight, step 0.5 of features/mobile-apps.md).
+name: Mobile
+
+on:
+  push:
+    branches: [mobile, main]
+    paths: ['crates/**', 'mobile/**', '.github/workflows/mobile.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: Core on Apple devices
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust (1.95 or later: tvOS and watchOS are tier 2 from there)
+        run: |
+          rustup update stable
+          rustc --version
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/glue-mobile
+      - name: Xcode and the simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Build the core and its Swift package
+        run: sh mobile/scripts/build-core.sh
+      - name: Tests on macOS, iPhone, Apple TV and Apple Watch
+        run: sh mobile/scripts/test-core.sh
+      - name: Rust tests
+        run: cargo test --manifest-path crates/glue-mobile/Cargo.toml
+
+  android:
+    name: Core on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust and Android's targets
+        run: |
+          rustup update stable
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/glue-mobile
+      - name: cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Build the core for Android (the runner's NDK)
+        working-directory: crates/glue-mobile
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          cargo ndk -t arm64-v8a -t x86_64 build --release --lib
+          ls -la target/aarch64-linux-android/release/libglue_mobile.so
+      - name: The Kotlin bindings
+        working-directory: crates/glue-mobile
+        run: |
+          cargo build --release --lib
+          cargo run --release --features cli --bin uniffi-bindgen -- generate target/release/libglue_mobile.so --language kotlin --out-dir target/kotlin --no-format
+          find target/kotlin -name '*.kt'

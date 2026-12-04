@@ -1,0 +1,38 @@
+[package]
+name = "glue-mobile"
+version = "0.1.0"
+edition = "2021"
+description = "GLUE's apps' shared core (ADR 0210): the library, the player and GLUE Home's client, bound to Swift and Kotlin with UniFFI"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "glue_mobile"
+# staticlib: the XCFramework for iPhone, iPad, Apple Watch, Apple TV; cdylib: Android (and the bindings' generator).
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+# Generates the Swift and Kotlin bindings from the built library: `cargo run --features cli --bin uniffi-bindgen`.
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+required-features = ["cli"]
+
+[features]
+cli = ["uniffi/cli"]
+
+[dependencies]
+glue-audio = { path = "../glue-audio" }
+glue-sets = { path = "../glue-sets" }
+serde_json = "1"
+uniffi = "0.33"
+
+# Tests run optimised: decoding is slow in debug.
+[profile.test]
+opt-level = 2
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
