@@ -16,6 +16,7 @@
   import { MIX_RATE, type FxStyle, type SetStyle } from '../../core/sets/types';
   import { part } from '../../core/sets/edit';
   import SetLanes from './SetLanes.svelte';
+  import { STYLES, FXN, LENGTHS, setLength } from '../../lib/sets/names';
 
   let { id }: { id: string } = $props();
   $effect(() => { void lib.version; if (lib.store) void sets.open(id); });
@@ -24,7 +25,7 @@
   const list = $derived.by(() => { void lib.version; return lib.store?.lists.get(id) ?? null; });
   const plan = $derived(sets.plan);
   const tm = $derived(plan ? tempoOf(plan) : null);
-  const length = $derived.by(() => { if (!plan?.items.length || !tm) return 0; const l = plan.items[plan.items.length - 1]; return tm.time(l.start + l.beats); });
+  const length = $derived(setLength(plan));
   const times = $derived(plan ? timesOf(plan) : []);
   /** When each song stops (s). */
   const ends = $derived(plan && tm ? plan.items.map(it => tm.time(it.start + it.beats)) : []);
@@ -62,10 +63,7 @@
   }
   let tlDialog = $state<HTMLDialogElement>();
 
-  const STYLES: [SetStyle, string, string][] = [['single', 'One at a time', 'An 8-bar blend between songs'], ['blend', 'Continuous', 'Long blends with a bass swap'], ['double', 'Double drops', 'Drops landing together where they fit']];
-  const FXN: Record<FxStyle, string> = { blend: 'Blend', bassSwap: 'Bass swap', layer: 'Layer', filter: 'Filter sweep', echo: 'Echo out', cut: 'Cut', double: 'Double drop' };
   const fxName = (s: FxStyle | undefined) => FXN[s ?? 'blend'] ?? 'Blend';
-  const LENGTHS: [number | null, string][] = [[null, 'No limit'], [1800, '30 min'], [2700, '45 min'], [3600, '1 hour'], [5400, '1 h 30'], [7200, '2 hours'], [10800, '3 hours']];
 
   /** The hand-over open on the timeline (after song `sel`), and the song selected there. */
   let sel = $state<number | null>(null), song = $state<number | null>(null);
@@ -117,7 +115,7 @@
         </button>
         <span class="time mono" id="set-time">{clock(now)} <i>/ {clock(length)}</i></span>
         {#if preview.loading}<span class="loading">{preview.by === 'home' ? 'GLUE Home is loading the songs…' : 'Loading songs…'}</span>{/if}
-        {#if preview.by === 'home'}<span class="by" id="set-by" title="This computer's GLUE Home mixes the set and streams it here: no songs are copied into the browser">Mixed by GLUE Home</span>{/if}
+        {#if preview.by === 'home'}<span class="by" id="set-by" title={preview.computer ? preview.computer + '’s GLUE Home mixes the set and streams it here: no songs cross the connection' : 'This computer’s GLUE Home mixes the set and streams it here: no songs are copied into the browser'}>Mixed by GLUE Home{preview.computer ? ' on ' + preview.computer : ''}</span>{/if}
         {#if playingIdx >= 0 && preview.playing}<span class="np">▶ {playingIdx + 1}. {nameOf(plan.items[playingIdx]?.id ?? '').title}</span>{/if}
       </div>
       <span class="seg three" role="radiogroup" aria-label="Style">

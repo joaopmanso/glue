@@ -57,7 +57,7 @@ test('a narrow window keeps the table drawing only the rows on screen, and the p
   for (const width of [600, 420]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('#phone')).toBeVisible();
-    if (!await page.locator('#phone-songs').count()) await page.locator('#phone-library [data-view="all"]').click();
+    if (!await page.locator('#phone-songs').count()) { await page.locator('.tabs [data-tab="library"]').click(); await page.locator('#phone-library [data-view="all"]').click(); }
     await expect(songs.first()).toBeVisible();
     expect(await songs.count(), width + ' px wide').toBeLessThan(60);
     const t1 = Date.now();

@@ -250,6 +250,26 @@ impl<H: Host> Server<H> {
     Ok(len - left)
   }
 
+  /// An answer of unknown length (a set's mix, ADR 0213): `meta` with size -1 and its `data`, each message `rx` yields
+  /// as it comes (sent as the usual frames), then `eof` when it ends. The bytes sent. Dropping `rx` (the device went)
+  /// tells whoever fills it to stop.
+  pub async fn send_stream(&self, id: &str, ch: u32, n: u32, data: Value, rx: std::sync::mpsc::Receiver<Vec<u8>>) -> Result<u64, String> {
+    let c = self.chan(id, ch)?;
+    c.text(&json!({ "t": "meta", "n": n, "size": -1, "data": data })).await?;
+    let rx = Arc::new(Mutex::new(rx));
+    let mut sent = 0u64;
+    loop {
+      let r = rx.clone();
+      // Waited for off the async threads: the mix is rendered as the device allows.
+      let next = tokio::task::spawn_blocking(move || r.lock().unwrap().recv()).await.map_err(|e| e.to_string())?;
+      let Ok(b) = next else { break };
+      c.bytes(n, &b).await?;
+      sent += b.len() as u64;
+    }
+    c.text(&json!({ "t": "eof", "n": n })).await?;
+    Ok(sent)
+  }
+
   fn activity(&self, id: &str, counted: bool) {
     let Some(c) = self.conn(id) else { return };
     let now = now_ms();

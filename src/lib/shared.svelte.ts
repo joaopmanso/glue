@@ -256,7 +256,8 @@ class Shared {
   /** The question for the open collection (the join box): this computer's collection, and the account's
       it could go into (the one with the same name first, then the biggest). */
   ask = $state<{ collection: string; name: string; tracks: number; into: SharedInfo[] } | null>(null);
-  private listed = false;
+  /** GLUE Cloud answered the list (an empty list then means the account has no collection yet). */
+  listed = $state(false);
   private notNow = new Set<string>();
   /** Set while lib/anywhere adds the account's collections itself. */
   hold = false;

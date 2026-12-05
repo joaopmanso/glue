@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-27
+updated: 2026-12-05
 ---
 # Handoff: where things stand
 
@@ -24,7 +24,37 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-12-05): GLUE on the iPhone, signing in through Safari (ADR 0211)
+## Latest (2026-12-05, later): GLUE on the phone as a companion app (ADR 0212), sets streamed from GLUE Home 0.86 (ADR 0213)
+- **The user's ask:** "it feels like the mobile version of the website not a full fledged app … feature the desktop
+  features like playlists and song management, set creation … no need for the splash page just a login page. the icon
+  could be improved". Their choices: one phone design (the app and phone browsers); tabs Home, Library, Playlists,
+  Sets, Search; GLUE Home streaming sets now.
+- **Done (website on `main`):**
+  - the app's login start (`PhoneStart`);
+  - the five tabs and Home;
+  - the account sheet;
+  - the phone's song page and set page;
+  - the Filter sheet;
+  - Gluey in the bar.
+- **Done (GLUE Home 0.86):** sets mixed by the songs' computer and streamed to the device as Opus (`unsafe-libopus`),
+  with credit; tested end to end (`e2e/phone-remote-set.spec.ts`).
+- **The app's icon** (branch `mobile`): the website's glue stick, full bleed (`mobile/app/icon.svg`,
+  `mobile/scripts/icon.mjs`; `app.sh` copies it into the Xcode project).
+- **Waiting on the user:**
+  - the app rebuilt on the iPhone (`mac.sh app`): the new icon, the login, Home;
+  - a set opened on the phone and played while GLUE Home runs on the desktop, which needs GLUE Home 0.86 there (it
+    updates itself). Whether iOS's WebKit plays the Opus stream is **[UNVERIFIED]** until then;
+  - playing with the screen locked (spike 4).
+- **Known:**
+  - an export made on the phone still mixes there (it gathers the songs);
+  - `e2e/library.spec.ts:1548` failed once in the full suite under load and passes alone;
+  - `:2290` (sending to GLUE Home) is still to look into.
+- **Next:**
+  - a remote export (GLUE Home sends the mix as FLAC; the device writes WAV or MP3; the share sheet on iOS);
+  - reordering a set's songs by dragging on the phone;
+  - spike 4, then the iPad.
+
+## Earlier (2026-12-05): GLUE on the iPhone, signing in through Safari (ADR 0211)
 - **The app** (`mobile/app`, branch `mobile`): the live website in a Tauri window; `mobile/scripts/mac.sh app` builds,
   signs (the Mac's logged-in session), installs over Wi-Fi and opens it. On the user's iPhone 17 it opens, analyses and
   plays. Stem separation closed it: not offered in the app (`inApp()`).

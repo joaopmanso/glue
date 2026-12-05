@@ -9,6 +9,7 @@ import { addTo, listPicker } from './trackMenu';
 import { downloadList } from './downloads.svelte';
 import { SEP, tidy, type MenuEntry } from './menu.svelte';
 import { LIST_COLORS, type List } from '../store/types';
+import { router } from './route.svelte';
 
 const plural = (n: number, one: string, many = one + 's') => n + ' ' + (n === 1 ? one : many);
 
@@ -56,6 +57,8 @@ export function listMenu(l: List): MenuEntry[] {
     ids.length > 0 && { label: 'Add to queue', attrs: { 'data-m': 'queue' }, run: () => nowPlaying.enqueue(ids, 'end') },
     ids.length > 0 && { label: 'Download as a zip', hint: String(ids.length), attrs: { 'data-m': 'download' }, run: () => void downloadList(l) },
     { label: 'Stats…', attrs: { 'data-m': 'stats' }, run: () => (view.statsFor = { title: l.name, sel: { kind: 'list', id: l.id } }) },
+    // A set on the phone (ADR 0212): the playlist mixed, as on the desktop.
+    l.kind === 'playlist' && (l.set || ids.length > 1) && { label: l.set ? 'Open its set' : 'Mix it as a set…', attrs: { 'data-m': 'set' }, run: () => router.go('#/set/' + l.id) },
     SEP,
     edit && l.kind === 'playlist' && l.items.length > 0 && { label: 'Edit (reorder, remove)', attrs: { 'data-m': 'edit' }, run: () => editList(l) },
     edit && { label: 'Rename…', attrs: { 'data-m': 'rename' }, run: () => void renameList(l) },

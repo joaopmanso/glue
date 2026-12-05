@@ -5,6 +5,8 @@
 //! - Songs are found (`track_path`), read at a player's priority, decoded (`glue_audio::decode_song`) and resampled to
 //!   the mix rate as the mix comes to them; those due in the next 20 s are decoded ahead, a few kept for seeking back.
 //! - The renderer writes into a bounded channel: it stays a few blocks ahead of whoever reads, and stops when they go.
+//! - For another device (ADR 0213): the same stream as Opus packets at 48 kHz (`set_opus`), rendered only as far as the
+//!   device allows (`set_credit`: it keeps about 20 s), stopped by it (`set_stop`) or by a newer one.
 use crate::{Engine, Host};
 use glue_sets::{dsp::resample, Mixer, Pcm, SetPlan, Sources, MIX_RATE};
 use serde_json::{json, Value};
@@ -23,11 +25,25 @@ const IDLE: Duration = Duration::from_secs(30 * 60);
 #[derive(Default)]
 struct Songs { pcm: HashMap<String, Arc<Pcm>>, used: HashMap<String, Instant>, loading: HashSet<String>, failed: HashMap<String, String> }
 
-pub struct Session { p: String, c: String, plan: Mutex<SetPlan>, songs: Mutex<Songs>, changed: Condvar, touched: Mutex<Instant> }
+pub struct Session { p: String, c: String, plan: Mutex<SetPlan>, songs: Mutex<Songs>, changed: Condvar, touched: Mutex<Instant>, play: Mutex<Option<Arc<Gate>>> }
+
+/// How far a stream to another device may go (mix frames), and whether it was stopped.
+#[derive(Default)]
+pub struct Gate { upto: Mutex<usize>, stopped: std::sync::atomic::AtomicBool, moved: Condvar }
+impl Gate {
+  fn stop(&self) { self.stopped.store(true, std::sync::atomic::Ordering::Relaxed); let _g = self.upto.lock().unwrap(); self.moved.notify_all(); }
+  fn stopped(&self) -> bool { self.stopped.load(std::sync::atomic::Ordering::Relaxed) }
+  /// Wait until frame `f` may be sent (false: stopped).
+  fn wait(&self, f: usize) -> bool {
+    let mut u = self.upto.lock().unwrap();
+    while *u <= f && !self.stopped() { u = self.moved.wait_timeout(u, Duration::from_millis(500)).unwrap().0; }
+    !self.stopped()
+  }
+}
 
 /// The engine's set sessions, by id.
 #[derive(Default)]
-pub struct Sets { map: Mutex<HashMap<String, Arc<Session>>>, next: Mutex<u64> }
+pub struct Sets { map: Mutex<HashMap<String, Arc<Session>>>, next: Mutex<u64>, pub(crate) pulls: Mutex<HashMap<u64, Receiver<Vec<u8>>>> }
 
 /// The songs a block needs, as the mixer reads them.
 struct Have(HashMap<String, Arc<Pcm>>);
@@ -71,7 +87,7 @@ impl<H: Host> Engine<H> {
       let mut n = self.sets.next.lock().unwrap();
       *n += 1;
       let id = format!("s{}{:x}", *n, std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0) & 0xffffff);
-      m.insert(id.clone(), Arc::new(Session { p: p.into(), c: c.into(), plan: Mutex::new(plan), songs: Mutex::new(Songs::default()), changed: Condvar::new(), touched: Mutex::new(Instant::now()) }));
+      m.insert(id.clone(), Arc::new(Session { p: p.into(), c: c.into(), plan: Mutex::new(plan), songs: Mutex::new(Songs::default()), changed: Condvar::new(), touched: Mutex::new(Instant::now()), play: Mutex::new(None) }));
       id
     };
     Ok(json!({ "id": id, "length": length, "missing": missing }))
@@ -85,7 +101,66 @@ impl<H: Host> Engine<H> {
     Ok(json!({ "length": length }))
   }
 
-  pub fn set_close(&self, id: &str) -> Value { self.sets.map.lock().unwrap().remove(id); json!({ "ok": true }) }
+  pub fn set_close(&self, id: &str) -> Value {
+    if let Some(s) = self.sets.map.lock().unwrap().remove(id) { if let Some(g) = s.play.lock().unwrap().take() { g.stop(); } }
+    json!({ "ok": true })
+  }
+
+  /// The mix from `from` (mix frames) as Opus for another device (ADR 0213): what it needs to decode (`data`), and the
+  /// wire's messages (packets, each a u16 length and its bytes, about 200 ms a message). Rendered up to `upto`, then as
+  /// `set_credit` allows; a newer stream of the session, `set_stop` or the device going ends it.
+  pub fn set_opus(self: &Arc<Self>, id: &str, from: usize, upto: usize) -> Result<(Value, Receiver<Vec<u8>>), String> {
+    let s = self.set_session(id)?;
+    let gate = Arc::new(Gate::default());
+    *gate.upto.lock().unwrap() = upto;
+    if let Some(old) = s.play.lock().unwrap().replace(gate.clone()) { old.stop(); }
+    let mut pcm = self.set_stream(id, from)?;
+    let mut enc = crate::opus::Encoder::new()?;
+    let data = json!({ "codec": "opus", "rate": crate::opus::RATE, "channels": 2, "frame": crate::opus::FRAME, "skip": enc.lookahead, "from": from });
+    let (tx, rx) = sync_channel::<Vec<u8>>(8);
+    std::thread::spawn(move || {
+      let (mut rl, mut rr) = (crate::opus::Resampler::new(MIX_RATE as usize, crate::opus::RATE), crate::opus::Resampler::new(MIX_RATE as usize, crate::opus::RATE));
+      let mut raw = vec![0u8; BLOCK * 8];
+      let (mut l, mut r, mut lr, mut ls, mut rs) = (vec![], vec![], vec![], vec![], vec![]);
+      let mut wire = Vec::with_capacity(8192);
+      let mut f = from;
+      let mut done = false;
+      while !done {
+        if !gate.wait(f) { return; }
+        // A block of the mix (whole stereo frames).
+        let mut k = 0;
+        while k < raw.len() { match pcm.read(&mut raw[k..]) { Ok(0) | Err(_) => break, Ok(n) => k += n } }
+        k -= k % 8;
+        if k == 0 { done = true; }
+        l.clear(); r.clear();
+        for c in raw[..k].as_chunks::<8>().0 { l.push(f32::from_le_bytes([c[0], c[1], c[2], c[3]])); r.push(f32::from_le_bytes([c[4], c[5], c[6], c[7]])); }
+        f += k / 8;
+        ls.clear(); rs.clear();
+        rl.push(&l, &mut ls); rr.push(&r, &mut rs);
+        if done { rl.finish(&mut ls); rr.finish(&mut rs); }
+        lr.clear();
+        for i in 0..ls.len().min(rs.len()) { lr.push(ls[i]); lr.push(rs[i]); }
+        let res = enc.push(&lr, &mut wire).and_then(|n| if done { enc.finish(&mut wire).map(|m| n + m) } else { Ok(n) });
+        if res.is_err() { return; }
+        // About 200 ms a message (10 packets), and whatever's left at the end.
+        if (wire.len() >= 4800 || done) && !wire.is_empty() && tx.send(std::mem::take(&mut wire)).is_err() { gate.stop(); return; }
+      }
+    });
+    Ok((data, rx))
+  }
+
+  /// A device's stream may go up to `upto` (mix frames) now.
+  pub fn set_credit(&self, id: &str, upto: usize) -> Result<Value, String> {
+    let s = self.set_session(id)?;
+    if let Some(g) = s.play.lock().unwrap().as_ref() { let mut u = g.upto.lock().unwrap(); if upto > *u { *u = upto; g.moved.notify_all(); } }
+    Ok(json!({ "ok": true }))
+  }
+  /// The device paused: its stream ends.
+  pub fn set_stop(&self, id: &str) -> Result<Value, String> {
+    let s = self.set_session(id)?;
+    if let Some(g) = s.play.lock().unwrap().take() { g.stop(); }
+    Ok(json!({ "ok": true }))
+  }
 
   /// The mix from `from` (frames) to its end, rendered as it's read.
   pub fn set_stream(self: &Arc<Self>, id: &str, from: usize) -> Result<SetStream, String> {

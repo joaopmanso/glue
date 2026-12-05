@@ -103,6 +103,9 @@ export const TAURI_MOCK = `(() => {
     cachePut: (k, b) => { cache[k] = Array.from(b); void fakeHome('/engine/cache?rel=' + encodeURIComponent(k), { method: 'POST', body: new Uint8Array(b) }).catch(() => {}); },
     song: async p => disk(p) ?? await fakeHome('/engine/file?path=' + encodeURIComponent(p)).then(async r => r.ok ? [...new Uint8Array(await r.arrayBuffer())] : undefined).catch(() => undefined),
     answer: req => toEngine({ cmd: 'answer', req }),
+    // A streamed answer's messages, one at a time (a set's mix, ADR 0213), and letting it go.
+    streamNext: k => toEngine({ cmd: 'stream-next', pull: k }),
+    streamDrop: k => toEngine({ cmd: 'stream-drop', pull: k }),
     incomingBegin: name => begin(name),
     incomingWrite: (id, b) => files[id - 1].chunks.push(Array.from(b)),
     incomingEnd: (id, ok) => { const f = files[id - 1]; f.done = ok; if (ok) landed(f); return ok ? 'C:\\\\Users\\\\dj\\\\Music\\\\GLUE Incoming\\\\' + f.name : ''; },

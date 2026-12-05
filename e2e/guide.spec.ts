@@ -135,7 +135,7 @@ test('on a phone, Gluey’s first tour is the phone’s (ADR 0126)', async ({ pa
     await page.click('#gluey-next');
     await page.waitForTimeout(250);
   }
-  expect(targets).toEqual(['phone-library', 'phone-tabs', 'help']);
+  expect(targets).toEqual(['phone-status', 'phone-tabs', 'help']);
 });
 
 test('seen on another device: a new browser signed in to the account doesn’t show the first tour (ADR 0126)', async ({ page }) => {

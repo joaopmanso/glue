@@ -126,6 +126,10 @@
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h2.2l5.6 7H13M2 11.5h2.2l1.9-2.4M9.9 6.9l1.9-2.4H13M11.3 3 13 4.5l-1.7 1.5M11.3 10 13 11.5l-1.7 1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <button type="button" class="ic" id="phone-sort" aria-label="Sort" onclick={() => phone.menu('Sort by', sortMenu)}>⇅</button>
+      <button type="button" class="ic" class:on={view.filtering} id="phone-filter" aria-label={view.filtering ? 'Filter (' + view.filterValues.length + ' on)' : 'Filter'} onclick={() => (phone.filters = true)}>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M4.5 8h7M6.5 12h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        {#if view.filtering}<i class="badge">{view.filterValues.length}</i>{/if}
+      </button>
       <button type="button" class="ic" id="phone-select" aria-label="Select songs" disabled={!rows.length} onclick={() => phone.select(true)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.2 8.2 7.2 10.1 10.9 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
@@ -137,6 +141,7 @@
         {@const r = rows[idx]}
         {@const b = bpmShown(r.t, r.a, r.dj?.bpm ?? null)}
         {@const on = phone.picked.has(r.t.id)}
+        {@const k = r.a?.key ? keyLabel(r.a.key, app.keyNotation) : r.dj?.key}
         <div class="row" role="button" tabindex="0" data-track={r.t.id} class:playing={nowPlaying.trackId === r.t.id} class:off={!lib.playsHere(r.t)} class:picked={on} class:held={drag?.i === idx}
           aria-pressed={phone.selecting ? on : undefined}
           style:transform={'translateY(' + yOf(idx) + 'px)'}
@@ -150,8 +155,9 @@
           <CoverArt t={r.t} px={44} />
           <span class="txt">
             <b>{r.t.title || r.t.fileName}</b>
-            <small><Parts items={[r.t.artist || 'Unknown artist', b && fmtBpm(b), r.a?.key ? keyLabel(r.a.key, app.keyNotation) : r.dj?.key, r.t.duration && fmtTime(r.t.duration)]} /></small>
+            <small><Parts items={[r.t.artist || 'Unknown artist', r.t.duration && fmtTime(r.t.duration)]} /></small>
           </span>
+          {#if (b || k) && !editing}<span class="meta" aria-label="Tempo and key">{#if b}<i>{fmtBpm(b)}</i>{/if}{#if k}<i class="key">{k}</i>{/if}</span>{/if}
           {#if editing}
             <span class="grip" role="button" tabindex="-1" aria-label="Drag to reorder" onpointerdown={e => grab(e, r.t.id, idx)} onpointermove={e => { if (drag) { lastY = e.clientY; follow(); } }} onpointerup={drop} onpointercancel={drop}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -183,6 +189,12 @@
   .tools button:disabled { color: var(--muted); background-color: var(--raised); border-color: var(--line); cursor: not-allowed; }
   .tools .ic { width: 38px; height: 36px; padding: 0; display: grid; place-items: center; }
   .tools .ic svg { width: 18px; height: 18px; }
+  .tools .ic { position: relative; }
+  .tools .ic.on { border-color: var(--accent); color: var(--accent); }
+  .badge { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: 700 10.5px/16px var(--font-sans); font-style: normal; text-align: center; padding: 0 3px; box-sizing: border-box; }
+  .meta { display: grid; justify-items: end; gap: 3px; flex: none; }
+  .meta i { font: 600 12px var(--font-mono); font-style: normal; color: var(--ink-2); }
+  .meta .key { padding: 1px 6px; border-radius: 6px; background: var(--raised); color: var(--ink); }
   #phone-play-all { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 650; }
   .list { position: relative; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .spacer { position: relative; }

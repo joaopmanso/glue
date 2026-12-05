@@ -5,6 +5,48 @@ updated: 2026-11-27
 
 Newest first. Each entry: date, milestone, what changed, links.
 
+## 2026-12-05 · GLUE Home 0.86 streams a set to another device (ADR 0213; M10, M11)
+- **Why:** the user chose to have sets on the phone, mixed by GLUE Home and streamed (ADR 0204's remote half).
+- **Spikes:** `unsafe-libopus` (libopus in Rust, BSD) builds on Windows and Apple Silicon with no C toolchain, 43× real
+  time at 192 kbps; WebCodecs decodes Opus and FLAC in the Mac mini's WebKit (iOS **[UNVERIFIED]**).
+- **GLUE Home:**
+  - `crates/glue-engine/src/opus.rs`: a streaming 44.1→48 kHz resampler, exact at any block size, and the Opus
+    encoder;
+  - `sets.rs`: `set_opus`, `set_credit` and `set_stop`, with a `Gate` per session;
+  - `answers.rs`: the `set-*` requests and `Answer::Stream`;
+  - `crates/glue-rtc`: `Server::send_stream`;
+  - the test engine's `stream-next {pull}`.
+- **The website:**
+  - `src/lib/sets/remote.ts` (`RemoteSet`);
+  - the preview plays another computer's stream through a 48 kHz worklet, says "Mixed by GLUE Home on <computer>", and
+    works out who mixes before Play;
+  - `remoteFiles.ask`: streams (size -1);
+  - `transfer.ts`: the requests.
+- **Tests:** `opus.rs` unit tests; `e2e/phone-remote-set.spec.ts` (a minute-long set played on a phone past its first
+  credit).
+- **Help** (`sets.md`).
+
+## 2026-12-05 · GLUE on the phone as a companion app (ADR 0212; M7, M11)
+- **Why:** the user: "it feels like the mobile version of the website not a full fledged app … feature the desktop
+  features like playlists and song management, set creation … no need for the splash page just a login page. the icon
+  could be improved to match the website one."
+- **The app's start:** a login (`PhoneStart.svelte`), then the library opening, "Who's using GLUE?" as a list, or "No
+  library on this account yet" (`shared.listed` now public).
+- **Tabs:** Home (`PhoneHome`), Library (`PhoneLibrary`, Browse inside), Playlists (`PhoneLists`, covers), Sets
+  (`PhoneSets`), Search (`PhoneSearch`); the account sheet (`AccountSheet`) in place of More.
+  - Large titles; grouped lists styled once in `PhoneApp`.
+  - New line icons in `Icon.svelte`.
+  - `Mosaic.svelte` for playlists' and sets' covers.
+- **The phone's song page** (`PhoneSong`) and **set page** (`PhoneSet`).
+  - "Mix it as a set…" in a playlist's ⋯.
+  - The set's names and length shared with the desktop (`lib/sets/names.ts`).
+- **A Filter sheet** (`PhoneFilters`) and a BPM and key column on song rows.
+- **Gluey in the bar** on the phone. The phone's first tour points at Home's GLUE Home card.
+- **The app's icon** (branch `mobile`): `mobile/app/icon.svg`, rendered by `mobile/scripts/icon.mjs`, copied into the
+  Xcode project by `app.sh`.
+- **Tests:** `e2e/phone-sets.spec.ts` (new); `phone-ui`, `phone`, `narrow`, `guide` and `appsignin` follow the
+  new tabs and the login.
+
 ## 2026-12-05 · GLUE on the iPhone: the app, and signing in through Safari (ADR 0211; branch `mobile`, the website and GLUE Cloud on `main`)
 - **Why:** the user: "it opens and analyses and plays. stem separation crashed it. I need google support to sync it with my glue home instance".
 - **The app** (`mobile/app`, Tauri 2): the live website in one window (`?app=ios`), Safari for links leaving GLUE, background audio declared; `mobile/scripts/app.sh` (`mac.sh app`) builds, signs in the Mac's logged-in session, installs over Wi-Fi and opens it. Tauri's CLI and CocoaPods on the Mac.

@@ -93,6 +93,8 @@ class RemoteFiles {
     return r.name + '’s GLUE Home is offline' + (m == null ? '' : m < 2 ? ' (seen just now)' : m < 120 ? ' (seen ' + m + ' min ago)' : ' (seen ' + Math.round(m / 60) + ' h ago)');
   }
   private homeFor(t: Track) { return t.remote?.home ?? companionOnline(t.remote?.device ?? '')?.id ?? null; }
+  /** The GLUE Home that serves a song of another computer, when it's online (a set mixed there, ADR 0213). */
+  homeOf(t: Track): string | null { const h = this.homeFor(t); return h && this.reachable(h) ? h : null; }
   /** Where a song's file comes from: an incoming folder (its own, or a copy of another computer's
       song), else the other computer's library. */
   private source(t: Track): { home: string; incoming?: string } | null {
@@ -180,8 +182,8 @@ class RemoteFiles {
   /** One request to a GLUE Home: its answer's `data`, and the bytes that came with it. Several run at
       once; each gives up if its answer doesn't come. `upload`: bytes sent after the request. `onChunk`: each piece of
       the bytes as it arrives, not kept (the answer's `bytes` then empty). */
-  async ask(home: string, req: Req, opts: { onBytes?: (got: number, size: number) => void; onChunk?: (b: Uint8Array) => void; upload?: Uint8Array; firstWait?: number } = {}): Promise<Answer> {
-    const file = req.t === 'get' || req.t === 'get-incoming', play = file || req.t === 'range';
+  async ask(home: string, req: Req, opts: { onBytes?: (got: number, size: number) => void; onChunk?: (b: Uint8Array) => void; onMeta?: (data: unknown) => void; upload?: Uint8Array; firstWait?: number } = {}): Promise<Answer> {
+    const file = req.t === 'get' || req.t === 'get-incoming', play = file || req.t === 'range' || req.t === 'set-play';
     const k = await this.link(home, play || req.t === 'details');
     // Wait for a free place: what's playing goes first, and background asks leave it room.
     const fits = (f: boolean, p: boolean) => k.running < (p ? MAX_AT_ONCE : MAX_BACKGROUND) && (!f || k.files < MAX_FILES);
@@ -201,16 +203,17 @@ class RemoteFiles {
         const finish = () => { clearTimeout(timer); k.waiting.delete(n); };
         k.waiting.set(n, {
           text: c => {
-            if (c.t === 'meta') { head = c; size = c.size; opts.onBytes?.(0, size); wait(IDLE_WAIT); }
+            // A stream (size -1: a set's mix, ADR 0213) has no idle limit: it waits while the page has enough.
+            if (c.t === 'meta') { head = c; size = c.size; opts.onMeta?.(c.data); opts.onBytes?.(0, size); if (size >= 0) wait(IDLE_WAIT); else clearTimeout(timer); }
             else if (c.t === 'eof') {
               finish(); k.timeouts = 0;
-              if (got !== size) return reject(new Error('it arrived incomplete'));
-              const bytes = new Uint8Array(opts.onChunk ? 0 : size); let at = 0;
+              if (size >= 0 && got !== size) return reject(new Error('it arrived incomplete'));
+              const bytes = new Uint8Array(opts.onChunk ? 0 : Math.max(0, got)); let at = 0;
               for (const p of parts) { bytes.set(p, at); at += p.length; }
               resolve({ data: head?.data, bytes, name: head?.name, type: c.type || head?.type });
             } else if (c.t === 'error') { finish(); k.timeouts = 0; reject(Object.assign(new Error(c.error), { pending: c.error === PENDING })); }
           },
-          bytes: b => { if (!head) return; if (opts.onChunk) opts.onChunk(b); else parts.push(b.slice()); got += b.length; opts.onBytes?.(got, size); wait(IDLE_WAIT); },
+          bytes: b => { if (!head) return; if (opts.onChunk) opts.onChunk(b); else parts.push(b.slice()); got += b.length; opts.onBytes?.(got, size); if (size >= 0) wait(IDLE_WAIT); },
           gone: () => { finish(); reject(new Error('the connection closed')); },
         });
         wait(opts.firstWait ?? FIRST_WAIT);

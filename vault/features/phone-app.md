@@ -1,10 +1,29 @@
 ---
 status: in-progress
 milestone: M7
-updated: 2026-09-28
-adrs: [0057, 0076, 0077, 0078, 0079, 0080, 0081, 0082]
+updated: 2026-12-05
+adrs: [0057, 0076, 0077, 0078, 0079, 0080, 0081, 0082, 0211, 0212]
 ---
 # Phone app (remote + offline)
+
+## Now (2026-12-05, [ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md))
+- **A companion app** to the collection on the user's computers, the same design in the GLUE app and in a phone's
+  browser.
+- **The GLUE app starts at a login** (`PhoneStart.svelte`): Google through Safari (ADR 0211) or email; then the
+  account's library opens. Phone browsers keep the website's front page.
+- **Tabs:**
+  - **Home:** each computer's GLUE Home, on or off; what's coming up; recently added; sets; playlists; what needs a
+    look;
+  - **Library:** all tracks, Browse, tags, quality, folders;
+  - **Playlists;**
+  - **Sets:** every set, a new one from a playlist;
+  - **Search:** playlists, artists and tags first, then songs; the last searches kept.
+  The account and settings are in a sheet from the avatar.
+- **The phone's own song page** (`PhoneSong.svelte`) and **set page** (`PhoneSet.svelte`: style, length, decks, the
+  running order, each hand-over's sheet with whose bass, the overview, saving the mix).
+- **A Filter sheet** on lists of songs.
+- **Gluey in the bar.**
+- **Next:** GLUE Home streams a set to the phone (ADR 0213), and the app checked on the user's iPhone.
 
 ## What it does
 GLUE on a phone, in its browser for now:
