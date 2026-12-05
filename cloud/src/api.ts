@@ -7,7 +7,7 @@ import * as profiles from './profiles';
 import * as admin from './admin';
 import { turnServers, type TurnEnv } from './turn';
 import type { UsageEnv } from './usage';
-import { normCode, pairingCode, randomId, randomToken, signAccess, verifyAccess, verifyGoogle, type Access, type JwkSet } from './crypto';
+import { b64url, normCode, pairingCode, randomId, randomToken, signAccess, verifyAccess, verifyGoogle, type Access, type JwkSet } from './crypto';
 // Stored instead of any secret (tokens, pairing codes): a leaked database holds none that work.
 import { sha256 } from '../../src/core/hash';
 
@@ -54,6 +54,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     if (m === 'POST' && path === '/v1/pairing/claim') return reply(await claim(env, await body(), now, req.headers.get('CF-Connecting-IP') ?? 'local'));
     // GLUE Home's window signs in with the code GLUE Home put into it (ADR 0159).
     if (m === 'POST' && path === '/v1/auth/window') return reply(await windowSignIn(env, await body(), now, req.headers.get('CF-Connecting-IP') ?? 'local'));
+    if (m === 'POST' && path === '/v1/auth/app') return reply(await appSignIn(env, await body(), now, req.headers.get('CF-Connecting-IP') ?? 'local'));
     if (m === 'POST' && path === '/v1/auth/logout') {
       const b = await body();
       if (typeof b.refresh === 'string') await env.DB.prepare('DELETE FROM credentials WHERE hash = ?').bind(await sha256(b.refresh)).run();
@@ -72,6 +73,7 @@ export async function handle(req: Request, env: Env, deps: Deps): Promise<Respon
     const a = await authed(env, (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, ''), now);
     if (m === 'GET' && path === '/v1/me') return reply(await me(env, a));
     if (m === 'POST' && path === '/v1/auth/window-code') return reply(await windowCode(env, a, now));
+    if (m === 'POST' && path === '/v1/auth/app-code') return reply(await appCode(env, a, await body(), now));
     // Gluey's tours and tips seen (ADR 0126): merged, never replaced.
     if (m === 'PATCH' && path === '/v1/me/guide') return reply({ guide: await guideOf(env, a, await body()) });
     // The relay's credentials (ADR 0081): a failure leaves devices to connect directly.
@@ -299,6 +301,33 @@ async function windowSignIn(env: Env, b: Record<string, unknown>, now: number, i
 }
 
 /** GLUE Home turns a pairing code (made on the signed-in website) into its own device credential. */
+/** The website, signed in in Safari, for GLUE's phone app (ADR 0211): a single-use code, two minutes, bound to the app's
+    challenge (base64url SHA-256 of a secret the app keeps). The page hands it to the app by its glueapp:// link. */
+const CHALLENGE = /^[\w-]{43}$/, VERIFIER = /^[\w-]{43,128}$/;
+async function appCode(env: Env, a: Access, b: Record<string, unknown>, now: number) {
+  const challenge = str(b.challenge, 50);
+  if (!CHALLENGE.test(challenge)) throw bad('challenge missing');
+  await env.DB.prepare('DELETE FROM app_codes WHERE expires_at < ?').bind(now).run();
+  const code = randomToken();
+  await env.DB.prepare('INSERT INTO app_codes (hash, user_id, challenge, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(code), a.sub, challenge, now + WINDOW_CODE_TTL).run();
+  return { code, expiresIn: WINDOW_CODE_TTL / 1000 };
+}
+/** The app trades the code and its secret, once, within two minutes, for a session as its own device (the one it had,
+    when it says which and it's still the account's). A code seen by another app is useless without the secret. */
+async function appSignIn(env: Env, b: Record<string, unknown>, now: number, ip: string) {
+  await limit(env, 'app:' + ip, 30, now);
+  const code = str(b.code, 100), verifier = str(b.verifier, 130);
+  if (!code || !VERIFIER.test(verifier)) throw bad('code and verifier needed');
+  const h = await sha256(code);
+  const ac = await env.DB.prepare('SELECT user_id, challenge, expires_at, used_at FROM app_codes WHERE hash = ?').bind(h).first<{ user_id: string; challenge: string; expires_at: number; used_at: number | null }>();
+  if (!ac || ac.used_at || ac.expires_at < now) throw new HttpError(401, 'that code isn’t valid any more: sign in again');
+  const proof = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+  if (proof !== ac.challenge) throw new HttpError(401, 'that code was made for another sign-in');
+  const used = await env.DB.prepare('UPDATE app_codes SET used_at = ? WHERE hash = ? AND used_at IS NULL').bind(now, h).run();
+  if (!used.meta.changes) throw new HttpError(401, 'that code was just used');
+  return browserSession(env, ac.user_id, b, now);
+}
+
 async function claim(env: Env, b: Record<string, unknown>, now: number, ip: string) {
   // Rate limit per address: codes are short, guesses must be few.
   const key = 'claim:' + ip, row = await env.DB.prepare('SELECT count, window_start FROM attempts WHERE key = ?').bind(key).first<{ count: number; window_start: number }>();

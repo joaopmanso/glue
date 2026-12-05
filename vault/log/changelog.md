@@ -5,6 +5,36 @@ updated: 2026-11-27
 
 Newest first. Each entry: date, milestone, what changed, links.
 
+## 2026-12-05 · GLUE on the iPhone: the app, and signing in through Safari (ADR 0211; branch `mobile`, the website and GLUE Cloud on `main`)
+- **Why:** the user: "it opens and analyses and plays. stem separation crashed it. I need google support to sync it with my glue home instance".
+- **The app** (`mobile/app`, Tauri 2): the live website in one window (`?app=ios`), Safari for links leaving GLUE, background audio declared; `mobile/scripts/app.sh` (`mac.sh app`) builds, signs in the Mac's logged-in session, installs over Wi-Fi and opens it. Tauri's CLI and CocoaPods on the Mac.
+- **Sign-in through Safari** (ADR 0211): in the app, "Sign in with Google" opens Safari with the hash of a secret the app keeps; Safari, signed in, gets a single-use code for it (`/v1/auth/app-code`, `app_codes`, migration 0013) and links back by `glueapp://`; the app trades the code and the secret (`/v1/auth/app`) for its own device, "GLUE app on iPhone". `AppSignIn.svelte`, `inApp()`, `appChallenge()`; tests in `tests/cloud.test.ts` and `e2e/appsignin.spec.ts`; help (`phone.md`).
+- **No stem separation in the app** for now: it closed the app (the web view's memory).
+
+## 2026-12-04 · The mobile apps planned (ADR 0210 accepted; M11; branch `mobile`)
+- **Why:** the user asked for iOS and Android apps, with CarPlay, Apple Watch and Apple TV essential, tested through
+  TestFlight.
+- **Added:**
+  - research/mobile-apps.md: Rust's tvOS and watchOS targets tier 2 since 1.95; no web view on tvOS or watchOS;
+    CarPlay's entitlement; TestFlight; Tauri's generated Xcode project;
+  - ADR 0210, accepted by the user ("you can accept the plan and start working on it … keep this work on a separate branch");
+  - features/mobile-apps.md;
+  - roadmap M11.
+- **Step 0 begun (branch `mobile`):**
+  - `crates/glue-mobile` (UniFFI 0.33): `core_version`, `probe_song` (`glue_audio::decode_song`), `set_length` (`glue_sets::Mixer`), with Rust tests;
+  - `mobile/apple/GlueCore`, a Swift package over the XCFramework, with XCTest;
+  - `mobile/scripts/build-core.sh` and `test-core.sh`;
+  - `.github/workflows/mobile.yml`: the core's tests on macOS and on iPhone, Apple TV and Apple Watch simulators; the core for Android and its Kotlin bindings;
+  - `mobile/README.md`, the user's setup guide;
+  - development stays on Windows: `mobile/scripts/mac.sh` drives the Mac mini over SSH (send, build, test, devices, unlock), and the guide sets up Remote Login, a key and the devices' Wi-Fi pairing;
+  - a free Apple ID to begin with, the membership before CarPlay;
+  - spike 2 passed in CI: the core's Swift tests on iPhone, Apple TV and Apple Watch simulators, the core and its Kotlin bindings for Android (a release build isn't stripped: UniFFI needs its symbols);
+  - `mobile/scripts/mac-setup.sh` (on the Mac: Homebrew, Xcode through `xcodes`, its platforms, Rust, Remote Login, Screen Sharing, no sleeping) and `mac-pair.sh` (on Windows: a key, `glue-mac` in ~/.ssh/config);
+  - the user's Mac mini set up (macOS 27.0.1, Xcode 27.2, Rust 1.100.1, the iOS, tvOS and watchOS 27.2 simulators; the iPhone 17 paired, over Wi-Fi too), and spike 2 passed there from Windows: the core for all seven Apple targets, its tests on the Mac and on iPhone, Apple TV and Apple Watch simulators;
+  - GLUE Probe (`mobile/apple/Probe`, XcodeGen) on the user's iPhone 17 from Windows: `mac.sh probe` builds, signs (free Personal Team, read from the Mac's Xcode account), installs over Wi-Fi and opens it; the core decoded a 3-minute WAV in 0.13 s. Signing runs in the Mac's logged-in session (`mobile/scripts/gui.sh`, a one-off launchd job), as an SSH session's keychain stays locked;
+  - `mac.sh` keeps the files' dates when sending them, so the core isn't rebuilt when nothing changed;
+  - `mac.sh test` builds the core before testing, and its SSH keeps the connection alive through a long, quiet build (one was reset).
+
 ## 2026-11-27 · The set's menu as labelled tiles; no jump to a song's start (ADR 0209; website only)
 - **Why:** the user: selecting a song zoomed in past its start, then moving it, jumped to its start; the menu's round
   icons should look more professional.

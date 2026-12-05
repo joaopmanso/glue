@@ -31,5 +31,35 @@ export function inWindow(): boolean {
   } catch { return false; }
 }
 
+/** In GLUE's phone app (ADR 0210, 0211): it opens the site with `?app=ios`, taken off the address and kept for the
+    session, as `inWindow` does. */
+export function inApp(): boolean {
+  if (typeof location === 'undefined') return false;
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get('app') === 'ios') {
+      sessionStorage.setItem('glue.app', 'ios');
+      u.searchParams.delete('app');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+    return sessionStorage.getItem('glue.app') === 'ios';
+  } catch { return false; }
+}
+/** In Safari, signing in for the phone app (ADR 0211): the app opened `?app=signin&challenge=…`. The challenge is taken
+    off the address and kept for the session until the app has its code. */
+export function appChallenge(): string {
+  if (typeof location === 'undefined') return '';
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.get('app') === 'signin') {
+      sessionStorage.setItem('glue.appChallenge', u.searchParams.get('challenge') ?? '');
+      u.searchParams.delete('app'); u.searchParams.delete('challenge');
+      history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+    }
+    return sessionStorage.getItem('glue.appChallenge') ?? '';
+  } catch { return ''; }
+}
+export const appSignedInLink = (code: string) => 'glueapp://signed-in?code=' + encodeURIComponent(code);
+
 /** Opens GLUE Home (when installed) and connects it with a pairing code. */
 export const homePairLink = (code: string) => 'gluehome://pair?code=' + encodeURIComponent(code);

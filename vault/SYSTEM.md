@@ -503,6 +503,10 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
 - **GLUE Home's window signed in** (ADR 0159, `window_codes`, migration 0012): a GLUE Home asks for a single-use code
   (`/v1/auth/window-code`, two minutes); its window trades it once (`/v1/auth/window`) for a session of GLUE Home's
   companion (made when it has none).
+- **The phone app signed in through Safari** (ADR 0211, `app_codes`, migration 0013): the app keeps a secret and opens
+  the site in Safari with its hash (`?app=signin&challenge=…`); the site, signed in there, gets a single-use code for
+  that challenge (`/v1/auth/app-code`, two minutes) and links back (`glueapp://signed-in?code=…`); the app trades the code
+  with the secret (`/v1/auth/app`) for its own browser device ("GLUE app on iPhone").
 - **Deploy:** `.github/workflows/cloud.yml` applies D1 migrations, then deploys.
 
 ## 8. The website's layout

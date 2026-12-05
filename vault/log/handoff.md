@@ -24,7 +24,39 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-11-27, later still): the set's page reworked (ADR 0206; website only)
+## Latest (2026-12-05): GLUE on the iPhone, signing in through Safari (ADR 0211)
+- **The app** (`mobile/app`, branch `mobile`): the live website in a Tauri window; `mobile/scripts/mac.sh app` builds,
+  signs (the Mac's logged-in session), installs over Wi-Fi and opens it. On the user's iPhone 17 it opens, analyses and
+  plays. Stem separation closed it: not offered in the app (`inApp()`).
+- **Sign-in through Safari** (ADR 0211): website and GLUE Cloud on `main` (the app shows the live site), migration 0013.
+- **Waiting on the user:** signing in on the iPhone (Sign in with Google → Safari → Open), then GLUE Home reached from
+  the app; and whether playback goes on with the screen locked (ADR 0210 spike 4).
+- **A failing test, not from this change:** `e2e/library.spec.ts:2290` (the local link: sending a song to GLUE Home
+  stays at "Sending… 100%") fails on `main` without it too, alone, on 2026-12-05. To look into.
+- **Next:** spike 4 (background audio from the web view, else the core's player), then the iPad (spike 1).
+
+## Earlier (2026-12-04): the mobile apps planned and begun (ADR 0210; branch `mobile`)
+- **The user's ask:** a full mobile app on iOS and Android, through TestFlight on their iPhone and iPad, built on their
+  Mac mini (no iOS experience). All of GLUE's features, streaming and collection management improved. On Apple, the
+  TV, the watch and CarPlay are essential.
+- **Accepted by the user** ([ADR 0210](../adr/0210-apps-one-rust-core-web-ui-on-phones-native-swift-elsewhere.md),
+  [features/mobile-apps.md](../features/mobile-apps.md), [research/mobile-apps.md](../research/mobile-apps.md),
+  roadmap M11):
+  - one Rust core (`glue-mobile`, UniFFI);
+  - the website's UI in Tauri 2 on phones and tablets;
+  - native Swift for CarPlay, the watch and the TV;
+  - CI builds to TestFlight.
+- **Begun (branch `mobile`, not merged):** step 0. The core (`crates/glue-mobile`) as a Swift package and an Android library, tested by CI on iPhone, Apple TV and Apple Watch simulators: **spike 2 passed**, and Android builds with its Kotlin bindings. The user's setup guide is `mobile/README.md`. The code map isn't refreshed on the branch: refresh it when merging.
+- **Waiting on the user:**
+  - the Mac mini is set up and reachable as `glue-mac` (Xcode 27.2, Rust 1.100.1, the three simulators; the iPhone 17 paired over Wi-Fi), and `mobile/scripts/mac.sh test` passes from Windows; GLUE Probe runs on the iPhone (`mac.sh probe`: built, signed, installed over Wi-Fi, opened; a WAV decoded in 0.13 s). The user stays logged in on the Mac (signing runs in that session, `gui.sh`). The user's priority: the iPhone first; still to pair: the iPad, the Apple Watch and the Apple TV (mobile/README.md step 6);
+  - the repo made private while the site keeps its address: proposed (rename this repo, a new public `glue` with the built site and GLUE Home's releases); not done without the go-ahead;
+  - later: the Apple Developer Program membership and the CarPlay entitlement request;
+  - which Apple Watch (the chip);
+  - person or company enrolment;
+  - Android test devices.
+- **R4** (remote set streaming, Opus) is now part of M11's step 1: the core's client of GLUE Home's connection.
+
+## Earlier (2026-11-27, later still): the set's page reworked (ADR 0206; website only)
 - **Shipped:**
   - a song's round menu where it's clicked: play, level, key lock, earlier or later, Mix in and Mix out (the hand-over's
     box opens beside it), bass edits let go, its page;
@@ -64,7 +96,7 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
   - **Plan again** on a set (a kept plan isn't re-planned) and listen: do the drops land? The drop thresholds are
     from synthetic tests (**[UNVERIFIED]** on real songs);
   - the laptop's playlists (below).
-- **Next, R4 (approved plan, now ADR 0210 and GLUE Home 0.86):** remote, a device without the songs.
+- **Next, R4 (approved plan; now inside M11 step 1, ADR 0210):** remote, a device without the songs.
   - The sessions over the session channel (`glue-rtc` `Server::stream`, credit-based).
   - Opus via the pure-Rust `opus-rs`. A spike measured it at 156× real time, exactly 192 kbps, an SNR of 34 dB, and a
     delay of 312 samples. Checking that WebCodecs decodes its packets comes first.

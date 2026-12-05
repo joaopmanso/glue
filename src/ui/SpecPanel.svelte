@@ -10,6 +10,7 @@
   import type { PlotRect } from './render/canvas';
   import PlayerBar from './PlayerBar.svelte';
   import StemsBar from './StemsBar.svelte';
+  import { inApp } from '../lib/homeApp';
   import Live3D from './Live3D.svelte';
 
   let specCv = $state<HTMLCanvasElement>();
@@ -113,7 +114,8 @@
   </div>
   <div class="panel-body">
     <PlayerBar {readout} />
-    <StemsBar />
+    <!-- Not in the phone app yet: the model outgrows an app web view's memory and the app closes (2026-12-04). -->
+    {#if !inApp()}<StemsBar />{/if}
     <div class="canvas-box" id="spec-box" bind:this={specBox}>
       <canvas id="spec" bind:this={specCv} aria-label="Spectrogram: time on the horizontal axis, frequency on the vertical axis, level as color"
         onpointermove={onMove} onpointerleave={() => (hover = null)} onpointerdown={onDown} onpointerup={onUp} onpointercancel={() => (downAt = null)}></canvas>

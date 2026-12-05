@@ -3,7 +3,7 @@
    local library; signing out changes nothing on this computer. */
 import { readPref, writePref } from './prefs';
 import { passwordKey } from '../core/password';
-import { inWindow } from './homeApp';
+import { appChallenge, appSignedInLink, inApp, inWindow } from './homeApp';
 
 export const API_BASE = readPref('apiBase', 'https://glue-api.joaopmanso.workers.dev');
 export const GOOGLE_CLIENT_ID = '486502590189-93o8r488c7gst4bviqvbsuflke7ujd06.apps.googleusercontent.com';
@@ -28,6 +28,10 @@ export function browserName(ua = navigator.userAgent): string {
   const os = /Windows/.test(ua) ? 'Windows' : /iPhone|iPad/.test(ua) ? 'iOS' : /Mac OS X/.test(ua) ? 'Mac' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : '';
   return os ? b + ' on ' + os : b;
 }
+/** This device's name in the account: the phone app is named as the app, not as Safari. */
+const deviceName = () => inApp() ? 'GLUE app on ' + (/iPad/.test(navigator.userAgent) ? 'iPad' : 'iPhone') : browserName();
+const b64 = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const challengeOf = async (verifier: string) => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 
 /** The room silent this long (two missed pongs and a margin): its socket is gone. */
 const SILENT = 75_000;
@@ -63,6 +67,13 @@ class Account {
   ready = $state(false);
   async init() {
     void this.probe();
+    if (inApp()) {
+      // Safari's code, handed in by the app (ADR 0211): now, or kept from before the page started.
+      const w = window as unknown as { __glueAppSignIn?: (c: string) => void; __glueAppCode?: string };
+      w.__glueAppSignIn = c => void this.fromApp(c);
+      const code = w.__glueAppCode; delete w.__glueAppCode;
+      if (code && await this.fromApp(code)) { this.ready = true; return; }
+    }
     if (!this.refreshToken) { await this.fromHome(); this.ready = true; return; }
     this.phase = 'working';
     try { await this.renew(); await this.loadMe(); this.connect(); }
@@ -80,13 +91,55 @@ class Account {
     if (!code || readPref('cloud.windowOut', '') === '1') return false;
     this.phase = 'working';
     try {
-      const s = await this.post<Session & { user: CloudUser }>('/v1/auth/window', { code, deviceName: browserName(), platform: navigator.platform || '' });
+      const s = await this.post<Session & { user: CloudUser }>('/v1/auth/window', { code, deviceName: deviceName(), platform: navigator.platform || '' });
       this.keep(s);
       this.user = s.user;
       await this.loadMe();
       this.connect();
       return true;
     } catch { this.phase = 'signed-out'; return false; }
+  }
+
+  /** In Safari for the phone app (ADR 0211): the app's challenge, until the app has its code. */
+  appChallenge = $state(appChallenge());
+  /** The link back to the app with its code, once made (shown in case Safari doesn't follow it by itself). */
+  appLink = $state('');
+  /** In the phone app: Google's sign-in refuses app web views, so the app's sign-in happens in Safari. A secret stays
+      here; Safari gets only its hash, and hands back a code that is useless without the secret. */
+  async signInInSafari() {
+    const verifier = b64(crypto.getRandomValues(new Uint8Array(32)));
+    writePref('cloud.appVerifier', verifier);
+    const u = new URL(location.href);
+    u.search = '?app=signin&challenge=' + await challengeOf(verifier);
+    u.hash = '#/';
+    location.href = u.toString();
+  }
+  /** In the phone app: Safari's code and the kept secret, traded for this app's own session. */
+  private async fromApp(code: string) {
+    const verifier = readPref('cloud.appVerifier', '');
+    if (!verifier) return false;
+    this.phase = 'working'; this.error = '';
+    try {
+      const s = await this.post<Session & { user: CloudUser }>('/v1/auth/app', { code, verifier, deviceId: readPref('cloud.device', '') || undefined, deviceName: deviceName(), platform: navigator.platform || '' });
+      writePref('cloud.appVerifier', '');
+      this.keep(s);
+      this.user = s.user;
+      await this.loadMe();
+      this.connect();
+      return true;
+    } catch (e) { this.phase = 'signed-out'; this.error = (e as Error).message; return false; }
+  }
+  /** In Safari, signed in: the app's code, and back to the app with it. */
+  private async handOff() {
+    const challenge = this.appChallenge;
+    if (!challenge) return;
+    try {
+      const { code } = await this.call<{ code: string }>('POST', '/v1/auth/app-code', { challenge });
+      sessionStorage.removeItem('glue.appChallenge');
+      this.appChallenge = '';
+      this.appLink = appSignedInLink(code);
+      location.href = this.appLink;
+    } catch (e) { this.error = (e as Error).message; }
   }
 
   private async probe() {
@@ -98,9 +151,19 @@ class Account {
 
   /** Google's sign-in button, drawn into `el`. */
   async renderGoogle(el: HTMLElement, dark: boolean) {
+    if (inApp()) return this.renderAppButton(el);
     const g = await this.loadGis();
     g.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: (r: { credential: string }) => void this.withGoogle(r.credential), ux_mode: 'popup', auto_select: false, itp_support: true });
     g.accounts.id.renderButton(el, { type: 'standard', theme: dark ? 'filled_black' : 'outline', size: 'large', text: 'signin_with', shape: 'pill', logo_alignment: 'left', width: 260 });
+  }
+  /** In the phone app, a button of GLUE's own in place of Google's: it signs in through Safari. */
+  private renderAppButton(el: HTMLElement) {
+    el.replaceChildren();
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn app-google'; b.textContent = 'Sign in with Google';
+    b.title = 'Opens Safari to sign in, then comes back here';
+    b.onclick = () => void this.signInInSafari();
+    el.append(b);
   }
   private loadGis(): Promise<GoogleId> {
     const w = window as unknown as { google?: GoogleId };
@@ -119,7 +182,7 @@ class Account {
     this.phase = 'working'; this.error = '';
     try {
       const key = await passwordKey(email, password);
-      const s = await this.post<Session & { user: CloudUser }>(register ? '/v1/auth/register' : '/v1/auth/password', { email: email.trim(), key, name: register?.name, deviceId: readPref('cloud.device', '') || undefined, deviceName: browserName(), platform: navigator.platform || '' });
+      const s = await this.post<Session & { user: CloudUser }>(register ? '/v1/auth/register' : '/v1/auth/password', { email: email.trim(), key, name: register?.name, deviceId: readPref('cloud.device', '') || undefined, deviceName: deviceName(), platform: navigator.platform || '' });
       this.keep(s);
       this.user = s.user;
       await this.loadMe();
@@ -130,7 +193,7 @@ class Account {
   async withGoogle(credential: string) {
     this.phase = 'working'; this.error = '';
     try {
-      const s = await this.post<Session & { user: CloudUser }>('/v1/auth/google', { credential, deviceId: readPref('cloud.device', '') || undefined, deviceName: browserName(), platform: navigator.platform || '' });
+      const s = await this.post<Session & { user: CloudUser }>('/v1/auth/google', { credential, deviceId: readPref('cloud.device', '') || undefined, deviceName: deviceName(), platform: navigator.platform || '' });
       this.keep(s);
       this.user = s.user;
       await this.loadMe();
@@ -176,6 +239,7 @@ class Account {
     const first = this.phase !== 'signed-in';
     this.user = r.user; this.devices = r.devices; this.sessions = r.sessions ?? []; this.thisDevice = r.thisDevice; this.phase = 'signed-in';
     if (first) this.onSignedIn?.();
+    if (this.appChallenge) void this.handOff();
   }
 
   /** Signed-in request to GLUE Cloud (sync uses it). `text` sends a plain-text body; `raw` returns the body as text. */
