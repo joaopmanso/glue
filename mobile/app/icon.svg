@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="1024" height="1024">
+  <!-- GLUE's app icon (ADR 0212): the website's glue stick (public/glue.svg), full bleed, no corners of its own
+       (iOS and Android round it). Rendered to PNG by mobile/scripts/icon.mjs. -->
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="54%" r="58%">
+      <stop offset="0" stop-color="#2a2717"/>
+      <stop offset="1" stop-color="#141412"/>
+    </radialGradient>
+  </defs>
+  <rect width="32" height="32" fill="url(#glow)"/>
+  <g transform="translate(16 16.2) scale(.8) translate(-16 -16)">
+    <g transform="rotate(-14 16 16)">
+      <path fill="#f6f3e8" d="M11 10V5.6C11 3.8 13.2 2.6 16 2.6s5 1.2 5 3V10z"/>
+      <path fill="#f6f3e8" d="M18.4 9.5h2.4v4.3a1.2 1.2 0 0 1-2.4 0z"/>
+      <rect fill="#0b0b0a" x="10" y="9.6" width="12" height="2.2" rx=".8"/>
+      <rect fill="#ffd100" x="10" y="11.4" width="12" height="15.2" rx="1.2"/>
+      <path fill="#f6f3e8" d="M18.4 11.4h2.4v4.1a1.2 1.2 0 0 1-2.4 0z"/>
+      <rect fill="#0b0b0a" x="10" y="16.2" width="12" height="5.2"/>
+      <rect fill="#fff1a6" x="11.4" y="12.2" width="1.4" height="3.2" rx=".7"/>
+      <rect fill="#fff1a6" x="11.4" y="22.2" width="1.4" height="3.6" rx=".7"/>
+      <path fill="#0b0b0a" d="M10.6 26.4h10.8l-.5 3.4H11.1z"/>
+      <path stroke="#ffd100" stroke-width=".8" d="M13 26.6v3M16 26.6v3M19 26.6v3"/>
+    </g>
+  </g>
+</svg>

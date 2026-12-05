@@ -17,6 +17,8 @@ DEVICE=${DEVICE:-$(sh "$ROOT/mobile/scripts/device.sh")} || { echo "No iPhone or
 cd "$APP"
 # The Xcode project, made by Tauri once on this Mac (src-tauri/gen/apple, not in git).
 [ -d src-tauri/gen/apple ] || cargo tauri ios init --ci
+# The icons (made on Windows by mobile/scripts/icon.mjs) into the project made here, which init alone copies once.
+cp src-tauri/icons/ios/*.png src-tauri/gen/apple/Assets.xcassets/AppIcon.appiconset/
 echo "== Building (team $TEAM)"
 # Signing needs the keychain, open only in the Mac's logged-in session (gui.sh says why).
 sh "$ROOT/mobile/scripts/gui.sh" "APPLE_DEVELOPMENT_TEAM=$TEAM cargo tauri ios build --debug --export-method debugging --ci 2>&1 | grep -vE '^ +(Compiling|Checking) '"
