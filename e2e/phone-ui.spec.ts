@@ -44,6 +44,9 @@ async function start(page: Page, errors: string[]) {
   // The phone layout, even before there's music: the Library tab offers to add some.
   await expect(page.locator('#phone')).toBeVisible();
   await expect(page.locator('.top')).toHaveCount(0);   // no desktop header
+  await expect(page.locator('#phone-home')).toBeVisible();   // the app opens at Home (ADR 0212)
+  if (shots) await page.screenshot({ path: shots + '/phone-home-empty.png' });
+  await page.locator('.tabs [data-tab="library"]').click();
   await page.click('#phone-add-folder');
   await expect(page.locator('#phone-library [data-view="all"]')).toContainText('4', { timeout: 30_000 });
 }
@@ -109,20 +112,20 @@ test('the library on a phone: tabs, songs, the player, sheets, playlists, browsi
   await rows.first().locator('.dots').click();
   await sheet.locator('.item', { hasText: 'Open details' }).click();
   await expect(page.locator('#phone')).toHaveAttribute('data-page', 'track');
-  await expect(page.locator('#phone-title')).toHaveText('Song');
-  await expect(page.locator('.th .rate')).toContainText('4 / 5');
+  await expect(page.locator('#phone-song .rate')).toContainText('4 / 5');
   await expect(page.locator('#phone-mini')).toBeVisible();   // the player stays
   const wide = () => page.evaluate(() => { const s = document.querySelector('#phone .screen')!; return { page: document.documentElement.scrollWidth - innerWidth, screen: s.scrollWidth - s.clientWidth }; });
   expect(await wide()).toEqual({ page: 0, screen: 0 });
-  await page.click('#tab-prepare');
-  await expect(page.locator('.prep')).toBeVisible({ timeout: 20_000 });
-  expect(await wide()).toEqual({ page: 0, screen: 0 });
-  if (shots) await page.screenshot({ path: shots + '/phone-prepare.png' });
+  // The phone's own song page (ADR 0212): the facts, the playlists it's in, its notes.
+  await expect(page.locator('#phone-song .tiles')).toContainText('BPM');
+  await expect(page.locator('#phone-song')).toContainText('Friday');
+  if (shots) await page.screenshot({ path: shots + '/phone-song.png', fullPage: true });
   await page.click('#phone-back');
   await expect(page.locator('#phone-title')).toHaveText('Friday');
 
-  // Browse: Artists, then one artist's songs.
-  await page.locator('.tabs [data-tab="browse"]').click();
+  // Browse (in Library): Artists, then one artist's songs.
+  await page.locator('.tabs [data-tab="library"]').click();
+  if (await page.locator('#phone-back').count()) await page.locator('.tabs [data-tab="library"]').click();
   await page.locator('#phone-browse [data-browse="artist"]').click();
   await expect(page.locator('#phone-title')).toHaveText('Artists');
   await page.locator('#browse .it', { hasText: 'GLUE Tests' }).click();
@@ -151,9 +154,15 @@ test('the library on a phone: tabs, songs, the player, sheets, playlists, browsi
   await page.locator('.tabs [data-tab="library"]').click();   // a second tap: back to the tab's first screen
   await expect(page.locator('#phone-library')).toContainText('warmup');
 
-  // More: the calendar opens inside the frame; a tab brings the library back.
-  await page.locator('.tabs [data-tab="more"]').click();
-  await page.locator('#phone-more .ent', { hasText: 'Calendar' }).click();
+  // Home, with what's in the library now.
+  await page.locator('.tabs [data-tab="home"]').click();
+  await expect(page.locator('#phone-recent [data-track]')).toHaveCount(4);
+  if (shots) await page.screenshot({ path: shots + '/phone-home.png' });
+  // The account sheet: the calendar opens inside the frame; a tab brings the library back.
+  await page.click('#phone-account');
+  await expect(page.locator('#account-sheet')).toBeVisible();
+  if (shots) await page.screenshot({ path: shots + '/phone-account.png' });
+  await page.locator('#account-sheet .cell', { hasText: 'Calendar' }).click();
   await expect(page.locator('#phone')).toHaveAttribute('data-page', 'events');
   await expect(page.locator('#calendar')).toBeVisible();
   await page.locator('.tabs [data-tab="library"]').click();
@@ -180,7 +189,7 @@ test('playlists by touch: folders, several songs added at once, reordered by dra
   await expect(warmup).toHaveCount(0);
   await page.locator('#phone-playlists [data-list]', { hasText: 'Gigs' }).click();
   await expect(page.locator('#phone-title')).toHaveText('Gigs');
-  await expect(page.locator('.menu [data-list]', { hasText: 'Warmup' })).toBeVisible();
+  await expect(page.locator('#phone-folder [data-list]', { hasText: 'Warmup' })).toBeVisible();
 
   // Three songs picked in All tracks and added in one go.
   await page.locator('.tabs [data-tab="library"]').click();
@@ -199,7 +208,7 @@ test('playlists by touch: folders, several songs added at once, reordered by dra
   await page.locator('.tabs [data-tab="playlists"]').click();
   await page.locator('.tabs [data-tab="playlists"]').click();
   await page.locator('#phone-playlists [data-list]', { hasText: 'Gigs' }).click();
-  await page.locator('.menu [data-list]', { hasText: 'Warmup' }).click();
+  await page.locator('#phone-folder [data-list]', { hasText: 'Warmup' }).click();
   await expect(rows).toHaveCount(3);
   const before = await titles();
   await page.click('#phone-edit');
@@ -230,7 +239,7 @@ test('playlists by touch: folders, several songs added at once, reordered by dra
   await expect(page.locator('#phone-ask')).toContainText('The songs stay in your collection');
   await page.click('#phone-ask-ok');
   await expect(page.locator('#phone-title')).toHaveText('Gigs');
-  await expect(page.locator('.menu [data-list]')).toHaveCount(0);
+  await expect(page.locator('#phone-folder [data-list]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -251,7 +260,7 @@ test.describe('on a tablet', () => {
   });
 });
 
-test('on a phone the account menu opens inside the screen (the button is on the left)', async ({ page }) => {
+test('on a phone, signing in from the account sheet', async ({ page }) => {
   const errors: string[] = [];
   const user = { id: 'u1', email: 'dj@example.com', name: 'DJ', picture: null };
   await page.route('https://accounts.google.com/gsi/client', r => r.fulfill({ contentType: 'text/javascript', body: `
@@ -270,14 +279,14 @@ test('on a phone the account menu opens inside the screen (the button is on the 
   });
   await page.routeWebSocket(/glue-api\.joaopmanso\.workers\.dev\/v1\/signal/, () => {});
   await start(page, errors);
-  await page.locator('.tabs [data-tab="more"]').click();
-  await page.click('#account-btn');
-  await page.click('#fake-google');
-  await expect(page.locator('#account-btn img, #account-btn.avatar')).toHaveCount(1, { timeout: 20_000 });
-  if (!await page.locator('#account-pop').isVisible()) await page.click('#account-btn');
-  const box = (await page.locator('#account-pop').boundingBox())!, vw = page.viewportSize()!.width;
-  expect(box.x).toBeGreaterThanOrEqual(16);
-  expect(box.x + box.width).toBeLessThanOrEqual(vw - 16 + 0.5);
+  await page.locator('.tabs [data-tab="home"]').click();
+  await page.click('#phone-account');
+  await page.click('#account-sheet #fake-google');
+  await expect(page.locator('#account-sheet .me')).toContainText('dj@example.com', { timeout: 20_000 });
+  await page.locator('#sign-out').scrollIntoViewIfNeeded();
   await expect(page.locator('#sign-out')).toBeInViewport();
+  const box = (await page.locator('#account-sheet').boundingBox())!, vw = page.viewportSize()!.width;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(vw + 0.5);
   expect(errors).toEqual([]);
 });

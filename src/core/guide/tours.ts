@@ -189,12 +189,12 @@ export const TOURS: Tour[] = [
     id: 'welcome-phone',
     phone: true,
     title: 'The first tour (phone)',
-    summary: 'Your library, the player and search on the phone.',
+    summary: 'Home, your library, sets and search on the phone.',
     steps: [
-      { title: 'Hi, I’m Gluey!', body: 'Your GLUE library is here on your phone. Three quick things.', pose: 'wave', place: 'center' },
-      { target: 'phone-library', title: 'Your library', place: 'bottom', pose: 'point', body: 'All your songs and playlists. Songs on your computer play from there, through GLUE Home.' },
-      { target: 'phone-tabs', title: 'Browse, playlists, search', place: 'top', pose: 'point', body: 'Browse by artist, album or genre, open your playlists, or search for a song.' },
-      { target: 'help', title: 'I’m always here', place: 'top', pose: 'cheer', body: 'Tap me for help any time.' },
+      { title: 'Hi, I’m Gluey!', body: 'Your GLUE collection is here on your phone. Three quick things.', pose: 'wave', place: 'center' },
+      { target: 'phone-status', title: 'Where your music plays from', place: 'bottom', pose: 'point', body: 'Your computers with GLUE Home: while one is on, its songs play here. Your account and settings are behind your picture, top right.' },
+      { target: 'phone-tabs', title: 'Library, playlists, sets, search', place: 'top', pose: 'point', body: 'Browse by artist or genre, edit your playlists, mix a playlist as a set, or search for a song.' },
+      { target: 'help', title: 'I’m always here', place: 'bottom', pose: 'cheer', body: 'Tap me, top left, for help any time.' },
     ],
   },
 ];

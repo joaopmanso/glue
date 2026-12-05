@@ -479,7 +479,11 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
     that holds together; `part`: songs a … b as a set of their own, to export a part), the order
     dragged (planned again), undo and redo (`lib/sets/set.svelte.ts`);
   - **who mixes:** this computer's GLUE Home whenever it runs and has every song (ADR 0204: `src/lib/sets/home.ts`
-    `HomeSet`, the engine's `setOpen` / `setPlan` / `setClose`, its stream `/set/<id>/pcm`), else the browser;
+    `HomeSet`, the engine's `setOpen` / `setPlan` / `setClose`, its stream `/set/<id>/pcm`); else another
+    computer's GLUE Home that has every song, over the device's session (ADR 0213: `src/lib/sets/remote.ts`
+    `RemoteSet`, requests `set-open` / `set-plan` / `set-play` / `set-credit` / `set-stop` / `set-close`; the mix
+    as Opus at 48 kHz, `crates/glue-engine/src/opus.rs` with `unsafe-libopus`, rendered about 20 s ahead of the
+    playhead, decoded by WebCodecs into the preview's worklet at 48 kHz); else the browser;
   - one mixer (`Mixer`: tempo map, WSOLA key lock, isolator, filter, echo, equal-power headroom, gliding limiter, fixed
     hops), in TypeScript and in Rust (`crates/glue-sets`, held to it by `tests/golden/sets`), for:
     - the file, in `src/workers/mixdown.worker.ts`: WAV 24-bit (own writer) or MP3 320 (mediabunny +
@@ -537,7 +541,10 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
   top of every page (also while `lib.job` runs).
 - **UI** (`src/ui/`, `src/ui/library/` for the library): `Welcome.svelte` (start, "Who's using GLUE?"),
   `LibraryView.svelte`, `LibSidebar.svelte`, `TrackDetail.svelte`, `CloudPanel.svelte`, and `src/ui/phone/` for
-  the phone layout (ADR 0078).
+  the phone layout (ADR 0078, 0212): a companion app with tabs Home, Library, Playlists, Sets and Search
+  (`phone.svelte.ts`), the account in `AccountSheet.svelte`, the phone's own song and set pages (`PhoneSong`,
+  `PhoneSet`) in the frame, and in the GLUE app (`inApp()`) a login to start (`PhoneStart.svelte`) instead of the
+  front page.
 - **Look** (ADR 0028, 0191): the theme table (`themes.svelte.ts`) generates every theme's tokens, colours and shared
   surfaces (`--stage`, `--scrim`, `--shadow-pop`…); no literal colour in a component. Hallmark's Console treatment:
   sentence-case labels in the body face, mono only for what was measured, `Icon.svelte` for icons (no emoji),

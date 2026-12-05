@@ -108,7 +108,9 @@
 
 <svelte:window onkeydown={key} />
 
-{#if inLibrary && (!guide.hidden || run)}
+<!-- On the phone (ADR 0212) Gluey sits in the bar, in the logo's place, on each tab's first screen: never over the
+     screens' content. -->
+{#if inLibrary && (!guide.hidden || run) && (!phone.active || run || (!phone.top && router.current.name === 'library'))}
   <button type="button" class="corner" class:phone={phone.active} data-guide="help" id="gluey-btn" data-touring={run ? run.tour.id : undefined} title="Gluey: help and tours" aria-label="Gluey: help and tours" aria-expanded={guide.panel} onclick={() => { guide.tip = null; guide.panel = !guide.panel; }}
     oncontextmenu={e => menu.context(e, () => [
       { label: 'Help and tours', attrs: { 'data-m': 'gluey-panel' }, run: () => { guide.tip = null; guide.panel = true; } },
@@ -170,9 +172,9 @@
 <style>
   .corner { position: fixed; right: 18px; bottom: 92px; z-index: 55; width: 50px; height: 50px; border-radius: 50%; border: 1px solid var(--line-2); background: var(--surface); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow-pop); padding: 0; }
   .corner:hover { border-color: var(--accent); }
-  .corner.phone { bottom: 196px; right: 12px; width: 44px; height: 44px; }
+  .corner.phone { top: calc(env(safe-area-inset-top, 0px) + 4px); left: 6px; bottom: auto; right: auto; width: 40px; height: 40px; border: 0; background: none; box-shadow: none; }
   .offer, .panel { position: fixed; right: 18px; bottom: 152px; z-index: 56; width: min(340px, calc(100% - 24px)); background: var(--surface); border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow-pop); padding: 12px 14px; font-size: 13.5px; color: var(--ink-2); }
-  .offer.phone, .panel.phone { right: 12px; bottom: 250px; }
+  .offer.phone, .panel.phone { top: calc(env(safe-area-inset-top, 0px) + 54px); left: 12px; right: 12px; bottom: auto; width: auto; }
   .offer p { margin: 0; }
   .ohead { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
   .acts { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }

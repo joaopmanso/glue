@@ -2,12 +2,14 @@
    phone or a tablet, ADR 0079), the library is a touch app. Bottom tabs (Library, Browse, Playlists,
    Search, More); each tab a stack of screens; menus and questions as sheets; a mini player that opens
    the full player; songs picked several at a time; playlists edited by touch. The desktop layout is
-   unchanged. */
+   unchanged.
+   As an app (ADR 0212): Home, Library, Playlists, Sets, Search; the account and settings in a sheet from Home's avatar;
+   a song's page and a set's made for the phone. */
 import { view, type ViewSel } from './view.svelte';
 import type { Facet } from '../core/library/browse';
 import { menu, type MenuEntry } from './menu.svelte';
 
-export type PhoneTab = 'library' | 'browse' | 'playlists' | 'search' | 'more';
+export type PhoneTab = 'home' | 'library' | 'playlists' | 'sets' | 'search';
 /** A screen pushed on a tab: a list of songs (what view.sel shows), a field's values, a folder's lists. */
 export type PhoneScreen = { kind: 'songs'; sel: ViewSel } | { kind: 'values'; by: Facet } | { kind: 'folder'; id: string };
 /** A question in a sheet: a name to type (`input`), or yes / no. */
@@ -19,8 +21,12 @@ export const PHONE_QUERY = '(max-width: 760px), (hover: none) and (pointer: coar
 
 class Phone {
   active = $state(false);
-  tab = $state<PhoneTab>('library');
-  private stacks = $state<Record<PhoneTab, PhoneScreen[]>>({ library: [], browse: [], playlists: [], search: [], more: [] });
+  tab = $state<PhoneTab>('home');
+  private stacks = $state<Record<PhoneTab, PhoneScreen[]>>({ home: [], library: [], playlists: [], sets: [], search: [] });
+  /** The account sheet (Home's avatar): the account, the profile, devices, theme, help. */
+  account = $state(false);
+  /** The Filter sheet of the list of songs on screen. */
+  filters = $state(false);
   /** A menu shown as a sheet from the bottom (a song's, a playlist's). */
   sheet = $state.raw<{ title: string; build: () => MenuEntry[] } | null>(null);
   /** A question: a sheet instead of the browser's prompt and confirm. */

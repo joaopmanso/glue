@@ -13,7 +13,10 @@ export interface MockHome {
   /** A file to send: the page's stand-in disk, else the test GLUE Home's folders. */
   song: (path: string) => Promise<number[] | undefined>;
   /** GLUE Home's engine's answer to a request (glue_engine::command `answer`). */
-  answer: (req: Record<string, unknown>) => Promise<{ data?: unknown; bytes?: string; tell?: unknown; file?: { path: string; range: [number, number] | null; name: string; type: string } }>;
+  answer: (req: Record<string, unknown>) => Promise<{ data?: unknown; bytes?: string; tell?: unknown; file?: { path: string; range: [number, number] | null; name: string; type: string }; stream?: number }>;
+  /** A streamed answer's next message (base64), `wait` while there's none yet, or its `end`; and letting it go. */
+  streamNext: (k: number) => Promise<{ b64?: string; wait?: boolean; end?: boolean }>;
+  streamDrop: (k: number) => Promise<unknown>;
   incomingBegin: (name: string) => [number, string];
   incomingWrite: (id: number, b: Uint8Array) => void;
   incomingEnd: (id: number, ok: boolean) => string;
@@ -96,6 +99,7 @@ export function rtc(home: MockHome) {
         try {
           const a = await home.answer(req);
           if (a.file) sent = await sendFile(id, ch, req.n, a.file);
+          else if (a.stream) sent = await sendStream(id, ch, req.n, a.stream, a.data);
           else {
             const b = Uint8Array.from(atob(a.bytes ?? ''), c => c.charCodeAt(0));
             await reply(id, ch, req.n, a.data ?? null, b);
@@ -169,6 +173,23 @@ export function rtc(home: MockHome) {
       await bytes(dc, n, new Uint8Array(all.slice(start, start + n2)));
       text(dc, s.range ? { t: 'eof', n } : { t: 'eof', n, type: s.type });
       return n2;
+  }
+  /** A stream (as crates/glue-rtc `send_stream`): meta with size -1, each message as it comes, eof. */
+  async function sendStream(id: string, ch: number, n: number, k: number, data: unknown) {
+    const dc = chan(id, ch);
+    text(dc, { t: 'meta', n, size: -1, data: data ?? null });
+    let sent = 0;
+    for (;;) {
+      if (dc.readyState !== 'open') { await home.streamDrop(k); return sent; }
+      const m = await home.streamNext(k);
+      if (m.end) break;
+      if (!m.b64) continue;
+      const b = Uint8Array.from(atob(m.b64), c => c.charCodeAt(0));
+      await bytes(dc, n, b);
+      sent += b.length;
+    }
+    text(dc, { t: 'eof', n });
+    return sent;
   }
   function tell(msg: unknown) { for (const c of conns.values()) { const dc = c.session != null ? c.chans.get(c.session) : undefined; if (dc) text(dc, msg); } }
 }

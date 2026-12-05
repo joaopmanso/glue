@@ -55,7 +55,16 @@ export type StreamReq =
   | { t: 'analysis'; n: number; profile: string; collection: string; take?: boolean; pause?: boolean; now?: string[]; names?: Record<string, string>; taken?: string[] }
   | { t: 'local'; n: number }                                                           // the local link (data: { port, token }), for the website on the same computer (ADR 0048)
   | { t: 'cache'; n: number; keys: string[] }                                           // files of GLUE Home's cache (data: [key, size][])
-  | { t: 'ping'; n: number };                                                           // a session's heartbeat (ADR 0133, GLUE Home 0.41): answered at once
+  | { t: 'ping'; n: number }                                                            // a session's heartbeat (ADR 0133, GLUE Home 0.41): answered at once
+  // A set mixed by that GLUE Home (ADR 0213, GLUE Home 0.86): its session for a plan (data: { id, length, missing }),
+  // the plan changed, let go; the mix from a frame as Opus (meta size -1, data: { codec, rate, channels, frame, skip,
+  // from }; each message's bytes are packets, a u16 length and its bytes; eof at the end), how far it may render, stop.
+  | { t: 'set-open'; n: number; profile: string; collection: string; plan: unknown }
+  | { t: 'set-plan'; n: number; set: string; plan: unknown }
+  | { t: 'set-close'; n: number; set: string }
+  | { t: 'set-play'; n: number; set: string; from: number; upto: number }
+  | { t: 'set-credit'; n: number; set: string; upto: number }
+  | { t: 'set-stop'; n: number; set: string };
 export type StreamReply =
   /** Sent first by GLUE Home 0.41 and later on a session's channel (ADR 0133): it answers pings, takes songs on the
       session's own 'files' channel, and says what happened (`event`). */

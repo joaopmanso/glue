@@ -15,7 +15,6 @@
   import Reference from './ui/Reference.svelte';
   import Welcome from './ui/library/Welcome.svelte';
   import LibraryView from './ui/library/LibraryView.svelte';
-  import TrackDetail from './ui/library/TrackDetail.svelte';
   import SetView from './ui/sets/SetView.svelte';
   import TrackSheet from './ui/library/TrackSheet.svelte';
   import LibPlayer from './ui/library/LibPlayer.svelte';
@@ -65,7 +64,10 @@
   import { nowPlaying } from './lib/nowPlaying.svelte';
   import { themes } from './lib/themes.svelte';
   import { tabs } from './lib/tabs.svelte';
-  import { inWindow } from './lib/homeApp';
+  import { inWindow, inApp } from './lib/homeApp';
+  import PhoneStart from './ui/phone/PhoneStart.svelte';
+  import PhoneSong from './ui/phone/PhoneSong.svelte';
+  import PhoneSet from './ui/phone/PhoneSet.svelte';
 
   // GLUE Home's own window (ADR 0151): noted before anything reads the address.
   inWindow();
@@ -78,7 +80,9 @@
   const inLibrary = $derived(lib.phase === 'library');
   // The phone layout (ADR 0078): the library as a phone app, with its own header, tabs and player; a
   // song's page, the calendar and an event open inside it.
-  const phoneLib = $derived(phone.active && inLibrary && ['library', 'track', 'events', 'event', 'set'].includes(route.name) && lib.onboarding !== 'music' && tabs.state === 'active');
+  const phoneLib = $derived(phone.active && inLibrary && ['library', 'track', 'events', 'event', 'set'].includes(route.name) && (lib.onboarding !== 'music' || inApp()) && tabs.state === 'active');
+  // The GLUE app (ADR 0212): a companion to a collection, so its start is a login, never the website's front page.
+  const appStart = $derived(inApp() && !inLibrary && route.name !== 'help' && route.name !== 'analyze');
   const needing = $derived(inLibrary ? events.needing().length : 0);
   let dragDepth = 0;
   const hasFiles = (e: DragEvent) => [...(e.dataTransfer?.types || [])].includes('Files');
@@ -152,14 +156,14 @@
 
 <!-- A page shown inside the phone layout. -->
 {#snippet page()}
-  {#if route.name === 'track'}{#key route.id}<TrackDetail id={route.id} tab={route.tab} />{/key}
+  {#if route.name === 'track'}{#key route.id}<PhoneSong id={route.id} />{/key}
   {:else if route.name === 'events'}<CalendarView />
   {:else if route.name === 'event'}{#key route.id}<EventPage id={route.id} />{/key}
-  {:else if route.name === 'set'}{#key route.id}<SetView id={route.id} />{/key}{/if}
+  {:else if route.name === 'set'}{#key route.id}<PhoneSet id={route.id} />{/key}{/if}
 {/snippet}
 
 <div class="wrap" class:app={inLibrary && ['library', 'track', 'events', 'event', 'set'].includes(route.name)}>
-  {#if !phoneLib}
+  {#if !phoneLib && !appStart}
   <header class="top">
     <div class="brand">
       <h1><a href="#/" id="home-link" aria-label="GLUE, Global Library Unified Exporter" onclick={() => { if (lib.phase === 'profiles') lib.backToLibrary(); }}><GlueStick /><b>G</b><span>lobal</span><b>L</b><span>ibrary</span><b>U</b><span>nified</span><b>E</b><span>xporter</span></a></h1>
@@ -222,7 +226,9 @@
     <AdminView />
   {:else if route.name === 'help'}
     <HelpPage id={route.id} />
-  {:else if !inLibrary || lib.onboarding === 'music'}
+  {:else if appStart}
+    <PhoneStart />
+  {:else if !inLibrary || (lib.onboarding === 'music' && !phoneLib)}
     <Welcome />
   {:else if phoneLib}
     <PhoneApp children={route.name === 'library' ? undefined : page} />

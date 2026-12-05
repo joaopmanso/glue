@@ -46,6 +46,7 @@ fn answer(app: &AppHandle, r: Value) {
           r
         }
         Ok(Answer::File { path, range, name, typ }) => rtc.send_file(&conn, chan, n, &Song { path, range, name, typ }).await,
+        Ok(Answer::Stream { data, rx }) => rtc.send_stream(&conn, chan, n, data, rx).await,
         Err(e) => rtc.error(&conn, chan, n, &e).await.map(|_| 0),
       }
     }).unwrap_or(0);

@@ -12,6 +12,8 @@ glue-store = { path = "../glue-store" }
 glue-interop = { path = "../glue-interop" }
 # Sets mixed here (ADR 0204): the website's mixer, ported.
 glue-sets = { path = "../glue-sets" }
+# A set streamed to another device (ADR 0213): libopus, translated to Rust (BSD; no C toolchain).
+unsafe-libopus = "0.2"
 # Writing into Engine DJ's database (ADR 0170), the same SQLite the reading uses.
 rusqlite = { version = "0.37", features = ["bundled"] }
 indexmap = "2"

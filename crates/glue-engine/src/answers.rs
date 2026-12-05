@@ -33,6 +33,8 @@ pub enum Answer {
   Data { data: Value, bytes: Vec<u8>, tell: Option<Value> },
   /// A song's file (or part of it: start, length), sent from disk by the connection.
   File { path: String, range: Option<(u64, u64)>, name: String, typ: String },
+  /// A stream of unknown length (a set's mix, ADR 0213): `data` first, then each message the channel yields, then the end.
+  Stream { data: Value, rx: std::sync::mpsc::Receiver<Vec<u8>> },
 }
 fn data(v: Value) -> Answer { Answer::Data { data: v, bytes: vec![], tell: None } }
 
@@ -70,7 +72,8 @@ impl<H: Host> Engine<H> {
     if !p.is_empty() && !col.is_empty() { p = self.folder_of(&p, &col); }
     let t = text(c, "t");
     // A song streamed to another device: the analysis lets it go first (ADR 0138).
-    if t == "get" || t == "range" { self.played(); }
+    if t == "get" || t == "range" || t == "set-play" { self.played(); }
+    let num = |k: &str| c[k].as_f64().unwrap_or(0.0).max(0.0) as usize;
     match t.as_str() {
       "get" => {
         need()?;
@@ -100,6 +103,13 @@ impl<H: Host> Engine<H> {
         let n = |k: &str| c[k].as_f64().unwrap_or(0.0).max(0.0) as u64;
         Ok(Answer::File { typ: type_of(&name).into(), path, name, range: Some((n("start"), n("len"))) })
       }
+      // A set mixed here for another device (ADR 0213): the session, its plan, its stream as Opus, how far it may go.
+      "set-open" => { need()?; Ok(data(self.set_open(&p, &col, &c["plan"])?)) }
+      "set-plan" => Ok(data(self.set_plan(&text(c, "set"), &c["plan"])?)),
+      "set-close" => Ok(data(self.set_close(&text(c, "set")))),
+      "set-play" => { let (d, rx) = self.set_opus(&text(c, "set"), num("from"), num("upto"))?; Ok(Answer::Stream { data: d, rx }) }
+      "set-credit" => Ok(data(self.set_credit(&text(c, "set"), num("upto"))?)),
+      "set-stop" => Ok(data(self.set_stop(&text(c, "set"))?)),
       "thumbs" => {
         need()?;
         let wave = truthy(c.get("wave"));

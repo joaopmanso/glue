@@ -121,6 +121,9 @@ test('a phone signs in and the account’s collection opens by itself: songs str
   await page.goto('./');
   await expect(page.locator('#homepage')).toBeVisible();
   await page.locator('#cloud-panel .fake-google').click();
+  // It opens at Home (ADR 0212); the library is its own tab.
+  await expect(page.locator('#phone-home')).toBeVisible({ timeout: 30_000 });
+  await page.locator('.tabs [data-tab="library"]').click();
   const all = page.locator('#phone-library [data-view="all"]');
   await expect(all).toContainText('4', { timeout: 30_000 });
   // As the account's profile, 404: never one made from the account's name (the iPhone made "Joao Manso", 2026-09-30).
@@ -232,8 +235,10 @@ test('a phone signs in and the account’s collection opens by itself: songs str
   expect((await cloudTracks()).dk02.copies.desk.unwritten).toEqual(['title']);
 
   // A song from the phone goes to the desktop's GLUE Home (its incoming folder), with no collection here:
-  // More › the desktop's ⋯ › Send songs.
-  await page.locator('.tabs [data-tab="more"]').click();
+  // The account sheet (Home's avatar) › the desktop's ⋯ › Send songs.
+  await page.locator('.tabs [data-tab="home"]').click();
+  if (await page.locator('#phone-back').count()) await page.locator('.tabs [data-tab="home"]').click();
+  await page.click('#phone-account');
   const desk = page.locator('#devices [data-device="desk"]');
   await expect(desk).toContainText('GLUE Home', { timeout: 15_000 });
   await desk.locator('.more').click();
@@ -248,6 +253,8 @@ test('a phone signs in and the account’s collection opens by itself: songs str
   // Next time on the phone: it opens by itself again, with the song it sent waiting on the desktop (TO BE
   // SORTED, ADR 0046).
   await page.reload();
+  await expect(page.locator('#phone-home')).toBeVisible({ timeout: 30_000 });
+  await page.locator('.tabs [data-tab="library"]').click();
   await expect(page.locator('#phone-library [data-view="all"]')).toContainText('5', { timeout: 30_000 });
   // The same tab again: its new session replaced the old one, even with room for only one.
   await expect.poll(sessionsNow, { timeout: 30_000 }).toEqual(['iPhone']);

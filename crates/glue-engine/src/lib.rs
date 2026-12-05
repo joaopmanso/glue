@@ -37,6 +37,7 @@ pub mod queue;
 pub mod room;
 pub mod sessions;
 pub mod sets;
+pub mod opus;
 pub mod shared;
 pub mod service;
 pub mod reminders;
@@ -686,7 +687,25 @@ pub fn command<H: Host>(e: &Arc<Engine<H>>, m: &Value) -> Result<Value, String> 
     "answer" => match e.answer(&m["req"])? {
       answers::Answer::Data { data, bytes, tell } => { use base64::Engine as _; Ok(json!({ "data": data, "bytes": base64::engine::general_purpose::STANDARD.encode(bytes), "tell": tell })) }
       answers::Answer::File { path, range, name, typ } => Ok(json!({ "file": { "path": path, "range": range.map(|(s, l)| [s, l]), "name": name, "type": typ } })),
+      // A stream (ADR 0213): kept here, its messages pulled one at a time (`stream-next` {pull}) by the tests' connections.
+      answers::Answer::Stream { data, rx } => {
+        let mut p = e.sets.pulls.lock().unwrap();
+        let k = p.keys().max().map_or(1, |k| k + 1);
+        p.insert(k, rx);
+        Ok(json!({ "stream": k, "data": data }))
+      }
     },
+    "stream-next" => {
+      use base64::Engine as _;
+      let k = m["pull"].as_u64().unwrap_or(0);
+      let rx = e.sets.pulls.lock().unwrap().remove(&k).ok_or("no such stream")?;
+      match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(b) => { e.sets.pulls.lock().unwrap().insert(k, rx); Ok(json!({ "b64": base64::engine::general_purpose::STANDARD.encode(b) })) }
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => { e.sets.pulls.lock().unwrap().insert(k, rx); Ok(json!({ "wait": true })) }
+        Err(_) => Ok(json!({ "end": true })),
+      }
+    }
+    "stream-drop" => { e.sets.pulls.lock().unwrap().remove(&m["pull"].as_u64().unwrap_or(0)); Ok(json!({ "ok": true })) }
     x => Err(format!("unknown command {x}")),
   }
 }

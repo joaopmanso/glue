@@ -1,7 +1,7 @@
 ---
 title: Mixing a set
 summary: A playlist mixed as a set, on the beat, shaped on its timeline, heard as you go, and exported as one file (WAV or MP3).
-keywords: set, mix, mixtape, mixdown, export, transition, blend, bass swap, double drop, drop, intro, bass cut, echo, decks, tracklist, wav, mp3, automix, preview, timeline, undo, reorder, select, menu, grid, part
+keywords: set, mix, mixtape, mixdown, export, transition, blend, bass swap, double drop, drop, intro, bass cut, echo, decks, tracklist, wav, mp3, automix, preview, timeline, undo, reorder, select, menu, grid, part, phone, remote, stream, opus
 tour: playlists
 order: 9
 ---
@@ -40,6 +40,10 @@ Each hand-over has a chip under the lanes (and a line in the running order). Cli
 **Play** (or Space) plays the mix from the playhead, through your chosen output. Click or drag in the **time bar** on top to move the playhead, or click a song's time in the running order to play from there. The preview is the same mixer as the exported file, so what you hear is what you get. Songs are loaded as the mix reaches them ("Loading songs…").
 
 With **GLUE Home** running on this computer (0.84 or later), it does the mixing: it reads the songs from your disk, mixes them, and streams the mix to the page ("Mixed by GLUE Home"), for listening and for the exported file. Nothing is copied into the browser. If a song isn't on that computer, the page says so and mixes in the browser instead.
+
+**Away from your music** (on your phone, or a laptop), the computer that has the set's songs does the mixing too, when its GLUE Home (0.86 or later) is on: it streams the mix to you as it plays ("Mixed by GLUE Home on Desktop"), like a radio stream, and only a little ahead of what you hear, so it starts quickly and a seek costs nothing. No song is downloaded. Saving the mix as a file from there still gathers the songs onto the device for now.
+
+On the phone, the **Sets** tab lists your sets and makes one from a playlist. A set's page has its style, length and decks, the running order (each song's ⋯ moves it), and each hand-over between two songs: tap it to choose its style, whose bass plays (**Both** for a double bass), make it longer or shorter, bring the next song in earlier or later, and hear it.
 
 ## The running order
 Drag a song up or down in **Running order** to change the playlist's order: the set is planned again in that order (Undo brings back the one before). The song playing fills its line as it goes, and the hand-over playing lights up. A song's name there opens its menu right where you click it.

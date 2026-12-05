@@ -6,7 +6,13 @@ adrs: [0197, 0198, 0199, 0200, 0201, 0202, 0203, 0204, 0205, 0206, 0207, 0208, 0
 ---
 # Sets: a playlist mixed, exported as one file
 
-## Now (2026-11-27, S1–S3 shipped, then ADR 0202–0209)
+## Now (2026-11-27, S1–S3 shipped, then ADR 0202–0209; 2026-12-05: on the phone, ADR 0212, and streamed from GLUE Home, ADR 0213)
+- **Away from the songs** ([ADR 0213](../adr/0213-glue-home-streams-a-set-to-another-device.md), GLUE Home 0.86): the
+  computer whose GLUE Home has every song mixes the set and streams it as Opus over the device's session, about 20 s
+  ahead of the playhead; the page decodes it (WebCodecs). An export made remotely still mixes on the device (next:
+  FLAC from GLUE Home).
+- **On the phone** ([ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md)): the Sets tab and the phone's set
+  page (style, length, decks, the running order moved with ⋯, each hand-over's sheet, the overview, saving).
 - **Open:** right-click a playlist › **Mix it as a set…** (route `#/set/<id>`). The set is kept on the playlist
   (`List.set`).
 - **Planned on the beat** (ADR 0200):

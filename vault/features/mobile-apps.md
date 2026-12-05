@@ -7,6 +7,9 @@ adrs: [0057, 0210]
 # Mobile apps: iPhone, iPad, Apple TV, Apple Watch, CarPlay, Android
 
 ## Now (2026-12-05, step 1 begun)
+- **The app as a companion** ([ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md)): it starts at a login, then
+  Home, Library, Playlists, Sets and Search ([phone-app.md](phone-app.md)). Its icon is the website's glue stick, full
+  bleed (`mobile/app/icon.svg`, `mobile/scripts/icon.mjs`).
 - **GLUE for iPhone** (`mobile/app`, Tauri 2, bundle `io.github.joaopmanso.glue`): one window showing the live website
   with `?app=ios` (`inApp()`), links leaving GLUE in Safari, background audio declared. Built, signed and installed from
   Windows (`mac.sh app`). On the user's iPhone 17 (2026-12-05): it opens, analyses and plays; stem separation closed it
