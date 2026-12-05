@@ -31,6 +31,8 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **Sign-in through Safari** (ADR 0211): website and GLUE Cloud on `main` (the app shows the live site), migration 0013.
 - **Waiting on the user:** signing in on the iPhone (Sign in with Google → Safari → Open), then GLUE Home reached from
   the app; and whether playback goes on with the screen locked (ADR 0210 spike 4).
+- **A failing test, not from this change:** `e2e/library.spec.ts:2290` (the local link: sending a song to GLUE Home
+  stays at "Sending… 100%") fails on `main` without it too, alone, on 2026-12-05. To look into.
 - **Next:** spike 4 (background audio from the web view, else the core's player), then the iPad (spike 1).
 
 ## Earlier (2026-12-04): the mobile apps planned and begun (ADR 0210; branch `mobile`)
