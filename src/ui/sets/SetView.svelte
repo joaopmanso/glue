@@ -103,6 +103,7 @@
   {#if sets.status === 'planning'}<p class="hint" id="set-status">Planning the set… {sets.message}</p>
   {:else if sets.status === 'error'}<p class="warnt" id="set-status">{sets.message}</p>
   {:else if plan}
+    {#if sets.busy || sets.notice}<p class={sets.busy ? 'hint' : 'warnt'} id="set-notice" role="status">{sets.busy ? sets.message || 'Planning the set again…' : sets.notice}</p>{/if}
     <div class="stage">
     <div class="tools" data-guide="set-controls">
       <div class="transport">

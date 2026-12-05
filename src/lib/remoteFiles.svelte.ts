@@ -8,6 +8,8 @@ import { PENDING, frame, incomingKey, unframe, type HomeFolder, type IncomingFil
 import { localHome } from './localHome.svelte';
 import { wavBytes, wavView, type WavView } from '../core/formats/wavStream';
 import type { DetailsHeader } from '../store/details';
+import { parseWaveform } from '../store/waveform';
+import type { Waveform } from '../core/audio/waveform';
 import type { Track } from '../store/types';
 import { thumbs, waves } from './thumbs.svelte';
 import { playsNatively, typeOfName } from './playable';
@@ -184,7 +186,7 @@ class RemoteFiles {
       the bytes as it arrives, not kept (the answer's `bytes` then empty). */
   async ask(home: string, req: Req, opts: { onBytes?: (got: number, size: number) => void; onChunk?: (b: Uint8Array) => void; onMeta?: (data: unknown) => void; upload?: Uint8Array; firstWait?: number } = {}): Promise<Answer> {
     const file = req.t === 'get' || req.t === 'get-incoming', play = file || req.t === 'range' || req.t === 'set-play';
-    const k = await this.link(home, play || req.t === 'details');
+    const k = await this.link(home, play || req.t === 'details' || req.t === 'wave');
     // Wait for a free place: what's playing goes first, and background asks leave it room.
     const fits = (f: boolean, p: boolean) => k.running < (p ? MAX_AT_ONCE : MAX_BACKGROUND) && (!f || k.files < MAX_FILES);
     if (!fits(file, play)) await new Promise<void>(go => { const q = { file, play, go }; if (play) k.queue.splice(k.queue.findIndex(x => !x.play) >>> 0, 0, q); else k.queue.push(q); });
@@ -511,6 +513,22 @@ class RemoteFiles {
     if (!home || !r?.id || !r.profile || !r.collection) return null;
     const a = await this.ask(home, { t: 'details', profile: r.profile, collection: r.collection, track: r.id });
     return { header: a.data as DetailsHeader, bin: a.bytes };
+  }
+
+  /** A song's full waveform, made by the GLUE Home that has it (ADR 0214): a few hundred KB, never the song. */
+  async wave(t: Track): Promise<Waveform> {
+    const home = this.homeOf(t), r = t.remote;
+    if (!r?.id || !r.profile || !r.collection || r.incoming) throw new Error('Only its own computer can draw this song.');
+    if (!home) throw new Error(this.whyNot(t) ?? 'GLUE Home on ' + r.name + ' isn’t on.');
+    // A long song is still being drawn after a few seconds: GLUE Home says so, and is asked again.
+    let a: Answer | null = null;
+    for (let i = 0; !a; i++) {
+      try { a = await this.ask(home, { t: 'wave', profile: r.profile, collection: r.collection, track: r.id }); }
+      catch (e) { if (!(e as { pending?: boolean }).pending || i >= 11) throw e; await new Promise(go => setTimeout(go, 3000)); }
+    }
+    const w = parseWaveform(a.bytes);
+    if (!w) throw new Error('GLUE Home on ' + r.name + ' sent a waveform this page can’t read: update GLUE Home.');
+    return w;
   }
 
   incoming(home: string) { return this.ask(home, { t: 'incoming' }).then(a => a.data as IncomingFile[]); }

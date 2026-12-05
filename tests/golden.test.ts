@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { blankInfo, parseContainer } from '../src/core/formats/parse';
 import { scanClues } from '../src/core/formats/clues';
 import { decodeFlac } from '../src/core/formats/flac';
-import { runJob } from '../src/core/audio/analyze';
+import { monoOf, runJob } from '../src/core/audio/analyze';
+import { computeWaveform } from '../src/core/audio/waveform';
 import { classify } from '../src/core/audio/verdict';
 import { summarize } from '../src/core/library/summary';
 import type { AnalysisJob, AnalysisResult, FileInfo } from '../src/core/types';
@@ -88,6 +89,8 @@ async function all(): Promise<Record<string, Record<string, unknown>>> {
     const { job, info } = await jobOf(name);
     const art = await coverHash(new Uint8Array(readFileSync(join(FIX, name))));
     r[name] = await golden(info, runJob(job, () => {}, { fingerprint: true }), info.fileSize!, art);
+    // The waveform (ADR 0214): GLUE Home makes it for devices without the song.
+    if (job.type !== 'demo') { const { mono, sr } = monoOf(job), w = computeWaveform(mono, sr), b = (u: Uint8Array) => Buffer.from(u).toString('base64'); r[name]['waveform.json'] = { rate: w.rate, envRate: w.envRate, envT0: w.envT0, duration: w.duration, low: b(w.low), mid: b(w.mid), high: b(w.high), peak: b(w.peak), env: b(w.env) }; }
   }
   const demo = runJob({ type: 'demo' }, () => {});
   r['demo'] = await golden({ ...blankInfo(), container: 'Example', codec: 'PCM', lossless: true, sampleRate: 96000, bits: 24, channels: 2, example: true }, demo, 0);

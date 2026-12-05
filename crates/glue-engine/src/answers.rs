@@ -24,6 +24,8 @@ use std::time::{Duration, Instant};
 
 /// src/core/transfer.ts `PENDING`: made now, ask again.
 pub const PENDING: &str = "pending";
+/// How long a device's ask for a waveform waits for it to be made before it's told PENDING (ADR 0214).
+const WAVE_WAIT: Duration = Duration::from_secs(10);
 const HEX: &[u8] = b"0123456789abcdef";
 
 /// What to send back.
@@ -139,6 +141,8 @@ impl<H: Host> Engine<H> {
         let (h, bin) = d.ok_or("GLUE Home couldn’t analyse that song.")?;
         Ok(Answer::Data { data: h, bytes: bin, tell: None })
       }
+      // A song's full waveform for a device without it (ADR 0214): its set is planned on it, its player draws it.
+      "wave" => { need()?; Ok(Answer::Data { data: json!({}), bytes: self.full_wave(&p, &col, &text(c, "track"), &cfg)?, tell: None }) }
       "have" => { let mut k = self.kept(&p, &col); k["art"] = json!(self.art_kept()); Ok(data(k)) }
       "art" => {
         // Songs' covers (ADR 0082): kept, or read from the song's tags now (and kept for next time).
@@ -248,6 +252,38 @@ impl<H: Host> Engine<H> {
     if w.is_empty() { return None; }
     let _ = self.cache_dir().write_bytes(&key("w", p, c, id, "bin"), &w);
     Some(w)
+  }
+  /// A song's full waveform (ADR 0214), as the browser keeps it (`src/store/waveform.ts`): kept here while it's of the
+  /// same file (size and date), else made from the song, one at a time, and kept. Not made within `WAVE_WAIT` (a long
+  /// mix): PENDING, and the page asks again (it's made meanwhile), so a slow one never holds the device's connection.
+  pub fn full_wave(&self, p: &str, c: &str, id: &str, cfg: &Value) -> Result<Vec<u8>, String> {
+    use glue_audio::audio::waveform::{waveform_file, waveform_header};
+    if [p, c, id].iter().any(|s| s.is_empty() || s.contains(['/', '\\', '.'])) { return Err("bad song".into()); }
+    let f = self.track_path(p, c, id, cfg)?;
+    let k = key("v", p, c, id, "bin");
+    let (size, mtime) = (f.size, f.mtime);
+    let fits = move |b: &[u8]| waveform_header(b).is_some_and(|h| h["size"].as_f64() == size && h["mtime"].as_f64() == Some(mtime));
+    if let Some(b) = self.cache_bytes(&k).filter(|b| fits(b)) { return Ok(b); }
+    // One being made: the one asked for waits its turn (or is said pending).
+    static MAKING: Mutex<()> = Mutex::new(());
+    // Read as a player reads (the waveform is for someone looking at it now), not given way like the analysis.
+    let bytes = self.host.read_song_playing(std::path::Path::new(&f.path), &f.name)?;
+    let (name, cache) = (f.name.clone(), self.cache_dir());
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new().name("glue-wave".into()).stack_size(16 << 20).spawn(move || {
+      let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
+      if let Some(b) = cache.read_bytes(&k).ok().flatten().filter(|b| fits(b)) { let _ = tx.send(Ok(b)); return; }
+      glue_audio::control::set_deadline(Some(Instant::now() + crate::analyse::time_for(bytes.len() as u64)));
+      let r = glue_audio::waveform(&bytes, &name);
+      glue_audio::control::set_deadline(None);
+      drop(bytes);
+      let _ = tx.send(r.map(|w| { let b = waveform_file(&w, size, Some(mtime)); let _ = cache.write_bytes(&k, &b); b }).map_err(|e| e.to_string()));
+    }).map_err(|e| e.to_string())?;
+    match rx.recv_timeout(WAVE_WAIT) {
+      Ok(r) => r,
+      Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(PENDING.into()),
+      Err(_) => Err("GLUE Home couldn’t draw that song.".into()),
+    }
   }
   /// The ids with a mini spectrogram, a waveform, a full analysis kept, in one collection.
   pub fn kept(&self, p: &str, c: &str) -> Value {

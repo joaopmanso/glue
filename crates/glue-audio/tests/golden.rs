@@ -113,3 +113,19 @@ fn the_demo_matches_javascript() {
   let (r, v, s, info) = analyse_demo();
   check("demo", serde_json::to_value(&info).unwrap(), serde_json::to_value(&s).unwrap(), serde_json::to_value(&v).unwrap(), result_json(&r));
 }
+
+/// The waveform GLUE Home makes for devices without the song (ADR 0214): the analysis worker's, byte for byte.
+#[test]
+fn waveforms_match_javascript() {
+  for name in ["wav-44k-24.wav", "aiff-44k-24.aiff", "flac-96k-24.flac", "flac-192k-24.flac", "flac-cover.flac", "flac-id3.flac", "sound-22k-16.wav"] {
+    let bytes = std::fs::read(root().join("tests/fixtures").join(name)).unwrap();
+    let w = glue_audio::waveform(&bytes, name).unwrap();
+    let got = json!({
+      "rate": w.rate, "envRate": w.env_rate, "envT0": w.env_t0, "duration": w.duration,
+      "low": b64(&w.low), "mid": b64(&w.mid), "high": b64(&w.high), "peak": b64(&w.peak), "env": b64(&w.env),
+    });
+    let mut diffs = vec![];
+    same(&got, &golden(name, "waveform.json"), 1e-12, "waveform", &mut diffs);
+    assert!(diffs.is_empty(), "{name}'s waveform differs from the JavaScript:\n  {}", diffs.join("\n  "));
+  }
+}

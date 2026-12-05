@@ -1,9 +1,41 @@
 ---
-updated: 2026-11-27
+updated: 2026-12-05
 ---
 # Changelog
 
 Newest first. Each entry: date, milestone, what changed, links.
+
+## 2026-12-05 · One set on every device, GLUE Home 0.87 draws waveforms, the phone's player (ADR 0214; M10, M7)
+- **Why:** the user, on the iPhone: sets stayed on "Placing beat grids" (the phone downloaded every song to place
+  grids); "I want the sets to propagate and have a single version"; basic set edits on the phone; "touching a track
+  should open the player page … a visual of the waveform and cuepoints".
+- **Sets** (`src/lib/sets/set.svelte.ts`, `src/core/sets/fits.ts`):
+  - a plan records its playlist (`SetPlan.of`); `planFits` decides whether the kept one is used, the same on every
+    device; a set that fits opens at once;
+  - planned again only when the playlist changed or the user asks, its choices kept;
+  - planning's waveforms come through `lib/waves.ts` `waveFor` (cache, else GLUE Home, else the file here); a device
+    never downloads a song to plan; `notice` and `busy` say what's happening;
+  - `remove` and `add` (songs out of and into the set and its playlist); `reorder` and `replan` wait for the
+    waveforms.
+- **GLUE Home 0.87:**
+  - `crates/glue-audio` `waveform` (`audio/waveform.rs`): `computeWaveform` and `monoOf` ported, held byte for byte
+    by `tests/golden/*/waveform.json`;
+  - the engine's `wave` request (`answers.rs` `full_wave`): the browser's waveform file, kept in `v/` while the song is
+    the same, made one at a time, PENDING after 10 s; `v/` tidied and moved with the rest of the cache.
+- **The phone:**
+  - a tap on a song plays it and opens the player (`PhonePlayer.svelte`), never pausing the one playing;
+  - the player: tempo, key, quality, rating, `PhoneWave.svelte` (the waveform with cue points as the seek bar), Add
+    to playlist, Song page, Artist, More;
+  - the song page gets the waveform;
+  - the set page: dragging by a handle, level ±1 dB, key lock, take out, Add songs.
+- **Prepare** gets its waveform through `waveFor` too (another computer's song: from its GLUE Home).
+- **Tests:**
+  - `tests/setFits.test.ts`; the golden waveforms; `crates/glue-engine/tests/answers.rs` (`wave` made, kept, made
+    again for another file);
+  - `e2e/phone-remote-set.spec.ts`: planned again on the phone from GLUE Home's waveforms, no song served;
+  - `e2e/phone-sets.spec.ts`: the new edits, and the set opened again as left;
+  - `e2e/phone-ui.spec.ts` and `e2e/phone.spec.ts`: the tap opens the player, the waveform seeks.
+- **Help** (`phone.md`, `sets.md`).
 
 ## 2026-12-05 · GLUE Home 0.86 streams a set to another device (ADR 0213; M10, M11)
 - **Why:** the user chose to have sets on the phone, mixed by GLUE Home and streamed (ADR 0204's remote half).

@@ -1,10 +1,11 @@
 <script lang="ts">
   import Parts from '../Parts.svelte';
   /* A list of songs on a phone or a tablet (ADR 0078, 0079): what the open view shows (a playlist, a tag,
-     an artist, a search), two lines a song, its cover. A tap plays it (the list plays on after it); ⋯ or a
+     an artist, a search), two lines a song, its cover. A tap plays it (the list plays on after it) and opens the player (ADR 0214); ⋯ or a
      long press opens its menu. Select picks several songs for one action; a playlist's Edit reorders
      (drag ≡) and removes (⊖). Only the rows on screen are drawn. */
   import { lib } from '../../lib/library.svelte';
+  import { router, trackHref } from '../../lib/route.svelte';
   import { view, type SortKey } from '../../lib/view.svelte';
   import { app } from '../../lib/app.svelte';
   import { phone } from '../../lib/phone.svelte';
@@ -34,8 +35,11 @@
   const editing = $derived(!!mine && phone.editing === mine.id);
 
   function play(id: string) {
-    if (!lib.playsHere(lib.store!.tracks.get(id)!)) { lib.notice = 'This song can’t play here: its computer’s GLUE Home isn’t reachable.'; return; }
-    if (nowPlaying.trackId === id && player.url) nowPlaying.resumeFrom(id, order); else void nowPlaying.play(id, order);
+    // A tap opens the player (ADR 0214): the song played unless it's the one playing (never paused from here). One that
+    // can't play here: its page, where everything else about it is.
+    if (!lib.playsHere(lib.store!.tracks.get(id)!)) { router.go(trackHref(id, 'details')); return; }
+    if (nowPlaying.trackId !== id || !player.url) void nowPlaying.play(id, order);
+    phone.full = true;
   }
   function more(id: string) { const t = lib.store?.tracks.get(id); phone.menu(t?.title || t?.fileName || 'Song', () => trackMenu([id], { order })); }
   function tap(id: string) {

@@ -35,6 +35,7 @@ export type StreamReq =
   /** `wave` (GLUE Home 0.17): the waveforms instead (ADR 0085). */
   | { t: 'thumbs'; n: number; profile: string; collection: string; tracks: string[]; wave?: boolean }   // mini spectrograms (data: [id, size][])
   | { t: 'details'; n: number; profile: string; collection: string; track: string }     // the full analysis (data: its header)
+  | { t: 'wave'; n: number; profile: string; collection: string; track: string }        // its full waveform (ADR 0214; bytes: the browser's waveform file)
   | { t: 'incoming'; n: number }                                                        // what's in the incoming folder (data: IncomingFile[])
   | { t: 'get-incoming'; n: number; name: string }                                      // a song there
   | { t: 'move-incoming'; n: number; name: string; folder: string }                     // into a music folder (data: its new path)

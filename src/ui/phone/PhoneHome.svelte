@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { player } from '../../lib/player.svelte';
   import Icon from '../Icon.svelte';
   /* The phone's Home (ADR 0212): where the collection is played from (each computer's GLUE Home, on or off), what's
      coming up, what came in lately, the sets, the playlists changed lately, and what needs looking at. */
@@ -85,7 +86,7 @@
       <div class="sh"><h2>Recently added</h2><button type="button" class="see" onclick={() => phone.songs({ kind: 'recent' })}>See all</button></div>
       <div class="rail" id="phone-recent">
         {#each recent as t (t.id)}
-          <button type="button" class="tile" data-track={t.id} onclick={() => { if (lib.playsHere(t)) void nowPlaying.play(t.id, recentIds); else router.go(trackHref(t.id, 'details')); }} oncontextmenu={e => { e.preventDefault(); router.go(trackHref(t.id, 'details')); }}>
+          <button type="button" class="tile" data-track={t.id} onclick={() => { if (!lib.playsHere(t)) { router.go(trackHref(t.id, 'details')); return; } if (nowPlaying.trackId !== t.id || !player.url) void nowPlaying.play(t.id, recentIds); phone.full = true; }} oncontextmenu={e => { e.preventDefault(); router.go(trackHref(t.id, 'details')); }}>
             <CoverArt {t} size={320} px={132} />
             <b>{t.title || t.fileName}</b><small>{t.artist || 'Unknown artist'}</small>
           </button>

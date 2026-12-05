@@ -23,6 +23,7 @@ pub mod audio {
   pub mod fingerprint;
   pub mod sound;
   pub mod verdict;
+  pub mod waveform;
 }
 pub mod formats {
   pub mod clues;
@@ -141,6 +142,35 @@ pub fn decode_song(bytes: &[u8], file_name: &str) -> Result<(Vec<Vec<f32>>, f64)
   Ok((channels, sr))
 }
 
+/// The worker's job for a song (analysis.worker.ts `materialize`): its PCM read in place, else decoded (DSD as its
+/// 88.2 kHz PCM); which decoder did it, and why GLUE's FLAC decoder didn't.
+fn job_for<'a>(bytes: &'a [u8], file_name: &str, info: &mut FileInfo, dsd: Option<&formats::dsd::Dsd>) -> Result<(Job<'a>, &'static str, Option<String>), Failure> {
+  Ok(if let Some(d) = dsd {
+    let (channels, sr) = formats::dsd::decode(bytes, d).map_err(Failure::Broken)?;
+    (Job::Float { channels, sr, bits: 0.0 }, "dsd", None)
+  } else if let Some(pcm) = info.pcm.clone() {
+    (Job::Pcm { bytes, pcm, sr: info.sample_rate }, "pcm", None)
+  } else {
+    let bits = if info.lossless == Some(true) { info.bits } else { 0.0 };
+    let c = decode_compressed(bytes, info, file_name)?;
+    if info.channels == 0.0 || info.channels.is_nan() { info.channels = c.channels.len() as f64; }
+    (Job::Float { channels: c.channels, sr: c.sr, bits }, c.decoder, c.flac_error)
+  })
+}
+
+/// A song's waveform (`computeWaveform` of its mono mix, ADR 0214), as the analysis worker makes it for Prepare and sets.
+pub fn waveform(bytes: &[u8], file_name: &str) -> Result<audio::waveform::Waveform, Failure> {
+  let mut info = file_info(bytes, file_name);
+  let dsd = if info.codec == "DSD" { info.unsupported = None; Some(formats::dsd::parse(bytes).map_err(Failure::Unsupported)?) } else { None };
+  if let Some(u) = &info.unsupported { return Err(Failure::Unsupported(u.clone())); }
+  let (job, _, _) = job_for(bytes, file_name, &mut info, dsd.as_ref())?;
+  let (mono, sr) = audio::waveform::mono_of(&job);
+  drop(job);
+  if mono.is_empty() { return Err(Failure::Broken("The file contains no audio samples.".into())); }
+  control::check().map_err(Failure::Broken)?;
+  Ok(audio::waveform::compute_waveform(&mono, sr))
+}
+
 /// One song, analysed: the worker's `summary` job (analysis.worker.ts) with every stored output. `at`: the summary's
 /// time (ISO); `size`/`mtime`: the file's, as the collection knows them.
 pub fn analyse(bytes: &[u8], file_name: &str, size: f64, mtime: f64, at: String) -> Result<Analysis, Failure> {
@@ -154,21 +184,7 @@ pub fn analyse(bytes: &[u8], file_name: &str, size: f64, mtime: f64, at: String)
     Some(d)
   } else { None };
   if let Some(u) = &info.unsupported { return Err(Failure::Unsupported(u.clone())); }
-  let (mut decoder, mut flac_error) = ("pcm", None);
-  let job = if let Some(d) = &dsd {
-    decoder = "dsd";
-    let (channels, sr) = formats::dsd::decode(bytes, d).map_err(Failure::Broken)?;
-    Job::Float { channels, sr, bits: 0.0 }
-  } else if let Some(pcm) = info.pcm.clone() {
-    Job::Pcm { bytes, pcm, sr: info.sample_rate }
-  } else {
-    let bits = if info.lossless == Some(true) { info.bits } else { 0.0 };
-    let c = decode_compressed(bytes, &info, file_name)?;
-    let (channels, sr) = (c.channels, c.sr);
-    decoder = c.decoder; flac_error = c.flac_error;
-    if info.channels == 0.0 || info.channels.is_nan() { info.channels = channels.len() as f64; }
-    Job::Float { channels, sr, bits }
-  };
+  let (job, decoder, flac_error) = job_for(bytes, file_name, &mut info, dsd.as_ref())?;
   let result = run_job(job, true).map_err(Failure::Broken)?;
   control::check().map_err(Failure::Broken)?;
   if info.sample_rate == 0.0 || info.sample_rate.is_nan() { info.sample_rate = result.sr; }

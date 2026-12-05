@@ -25,6 +25,7 @@
   import { covers } from '../../lib/covers.svelte';
   import Stars from '../library/Stars.svelte';
   import Parts from '../Parts.svelte';
+  import PhoneWave from './PhoneWave.svelte';
 
   let { id }: { id: string } = $props();
   const APP_NAMES: Record<string, string> = { rekordbox: 'rekordbox', engine: 'Engine DJ', serato: 'Serato', traktor: 'Traktor', apple: 'Apple Music', m3u: 'M3U' };
@@ -43,7 +44,8 @@
   const plays = $derived(!!t && lib.playsHere(t));
   const why = $derived(t ? remoteFiles.whyNot(t) : null);
   const where = $derived(t?.remote ? t.remote.name : t?.relPath ? (lib.rootState(t.rootId)?.root.name ?? 'This device') : t?.fileKey ? 'This device' : null);
-  const playing = $derived(nowPlaying.trackId === id && !player.paused);
+  const current = $derived(nowPlaying.trackId === id && !!player.url);
+  const playing = $derived(current && !player.paused);
   const ext = $derived(t?.fileName.split('.').pop()?.toUpperCase() ?? '—');
   const edit = $derived(!!t && !lib.readOnly && lib.canEditInfo(t));
 
@@ -91,6 +93,8 @@
     <div class="tile"><small>Length</small><b>{t.duration ? fmtTime(t.duration) : '—'}</b></div>
     <div class="tile q" data-grade={sum?.error ? 'bad' : sum?.grade ?? 'info'}><small>Quality</small><b>{sum ? (sum.error ? 'Error' : sum.label) : 'Not yet'}</b></div>
   </div>
+  <!-- Its waveform and cue points (ADR 0214); seeks while it's the song playing. -->
+  <div class="wave"><PhoneWave {t} id="song-wave" time={current ? player.time : null} duration={current ? player.duration || 0 : 0} onseek={current ? x => player.seek(x) : undefined} /></div>
   {#if sum && !sum.error && (sum.grade !== 'ok' || sum.label === MARKED_FINE)}
     <div class="verdict" data-grade={sum.grade}>
       <p>{sum.headline}</p>
@@ -149,6 +153,7 @@
 {/if}
 
 <style>
+  .wave { margin: 4px 16px 10px; }
   .song { display: grid; gap: 14px; margin: 0 -14px; }
   .gone { color: var(--muted); padding: 20px; }
   .hero { display: grid; justify-items: center; gap: 4px; padding: 6px 16px 0; text-align: center; touch-action: pan-y; }

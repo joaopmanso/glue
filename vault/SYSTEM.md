@@ -72,7 +72,7 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
 - **Caches** are not in the GLUE folder:
   - in the browser (OPFS `cache/`): details (the full analysis), thumbs (mini spectrograms), waveforms,
     fingerprints, covers, kept per collection;
-  - in GLUE Home: `t/ w/ d/ p/ s/ c/` keyed by profile, collection and song, plus `j/jobs.json` and `s/pending.json`.
+  - in GLUE Home: `t/ w/ d/ p/ s/ c/ v/` (`v/`: full waveforms for other devices, ADR 0214) keyed by profile, collection and song, plus `j/jobs.json` and `s/pending.json`.
     Tidied 5 minutes after start, then daily (ADR 0185, `service.rs` `tidy_cache`): the files of songs no longer in
     their collection, and a moved collection's once its files followed it, go. A collection it can't read is left
     alone, and so is a file younger than two days. About 500 KB a song stays, mostly the details' spectrogram.
@@ -465,13 +465,18 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
     kept apart, and a penalty for energy jumps;
   - a beam search (8 partial sets, deterministic from the seed; "Surprise me" draws among each set's best few);
   - the form is kept on `List.auto`.
-- **Sets** (ADR 0199–0206, `src/core/sets/`, `#/set/<id>`):
-  - a playlist laid out as a mix on one beat clock, kept as `List.set` (the sidebar marks such a playlist);
+- **Sets** (ADR 0199–0206, 0214, `src/core/sets/`, `#/set/<id>`):
+  - a playlist laid out as a mix on one beat clock, kept as `List.set` (the sidebar marks such a playlist), one set on
+    every device (ADR 0214): it records the playlist it was planned from (`of`), and opens as kept while it fits
+    (`fits.ts` `planFits`, the same answer on any device); planned again only when the playlist changed or the user
+    asks, keeping its choices;
   - `planSet` places hand-overs on phrases in the set's style, fits a length asked for (songs shorter, then off the
     end), and on 3 decks layers songs that sound alike (style `layer`: three at once, one bass);
   - drops (ADR 0205): where a song's bassline comes in, from its waveform's lows (`bassBars`, `introOf`, `dropsOf`; the
     loudness curve without a waveform). The incoming song comes in so its drop lands where the bass changes hands
-    (`fx.swap`, set by the planner); a new plan first makes the waveforms the cache lacks;
+    (`fx.swap`, set by the planner); a new plan first gets the waveforms the cache lacks (`lib/waves.ts` `waveFor`: this
+    device's cache, else GLUE Home on the song's computer draws it, `wave`, ADR 0214, else made from the file here); a
+    device never downloads a song to plan;
   - each hand-over's bass is the style's, the outgoing song's, the incoming one's or both, its swap point movable; a bass
     swap and a layer turn on it (`fx.bass`, `fx.swap`, `automation.ts` `handOver`);
   - a song's bass cut or opened by hand over parts of it (`SetItem.lows`, applied last in `controlsAt`; ADR 0205);

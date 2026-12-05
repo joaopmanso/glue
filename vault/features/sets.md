@@ -1,17 +1,25 @@
 ---
 status: in-progress
 milestone: M10
-updated: 2026-11-27
-adrs: [0197, 0198, 0199, 0200, 0201, 0202, 0203, 0204, 0205, 0206, 0207, 0208, 0209]
+updated: 2026-12-05
+adrs: [0197, 0198, 0199, 0200, 0201, 0202, 0203, 0204, 0205, 0206, 0207, 0208, 0209, 0212, 0213, 0214]
 ---
 # Sets: a playlist mixed, exported as one file
 
-## Now (2026-11-27, S1–S3 shipped, then ADR 0202–0209; 2026-12-05: on the phone, ADR 0212, and streamed from GLUE Home, ADR 0213)
+## Now (2026-11-27, S1–S3 shipped, then ADR 0202–0209; 2026-12-05: on the phone, ADR 0212, streamed from GLUE Home, ADR 0213, one set everywhere, ADR 0214)
+- **One set on every device** ([ADR 0214](../adr/0214-a-set-is-planned-once-and-glue-home-draws-what-planning-needs.md),
+  GLUE Home 0.87):
+  - a set records the playlist it was planned from (`SetPlan.of`) and opens as kept while the playlist is the same
+    (`planFits`, the same answer on any device), at once;
+  - planned again only when the playlist changed (its style, decks, tempo, key lock and length kept) or the user asks;
+  - edits saved on the playlist from any device, carried by the sync;
+  - the waveforms planning needs come from GLUE Home on the songs' computer (`wave`, glue-audio's `waveform`), never
+    the songs: "Getting the waveforms from GLUE Home on Desktop"; when it's off, the set stays as kept and says why.
 - **Away from the songs** ([ADR 0213](../adr/0213-glue-home-streams-a-set-to-another-device.md), GLUE Home 0.86): the
   computer whose GLUE Home has every song mixes the set and streams it as Opus over the device's session, about 20 s
   ahead of the playhead; the page decodes it (WebCodecs). An export made remotely still mixes on the device (next:
   FLAC from GLUE Home).
-- **On the phone** ([ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md)): the Sets tab and the phone's set
+- **On the phone** ([ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md), 0214): the Sets tab and the phone's set
   page (style, length, decks, the running order moved with ⋯, each hand-over's sheet, the overview, saving).
 - **Open:** right-click a playlist › **Mix it as a set…** (route `#/set/<id>`). The set is kept on the playlist
   (`List.set`).

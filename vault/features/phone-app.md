@@ -2,11 +2,11 @@
 status: in-progress
 milestone: M7
 updated: 2026-12-05
-adrs: [0057, 0076, 0077, 0078, 0079, 0080, 0081, 0082, 0211, 0212]
+adrs: [0057, 0076, 0077, 0078, 0079, 0080, 0081, 0082, 0211, 0212, 0213, 0214]
 ---
 # Phone app (remote + offline)
 
-## Now (2026-12-05, [ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md))
+## Now (2026-12-05, [ADR 0212](../adr/0212-the-phone-layout-is-a-companion-app.md), [0214](../adr/0214-a-set-is-planned-once-and-glue-home-draws-what-planning-needs.md))
 - **A companion app** to the collection on the user's computers, the same design in the GLUE app and in a phone's
   browser.
 - **The GLUE app starts at a login** (`PhoneStart.svelte`): Google through Safari (ADR 0211) or email; then the
@@ -19,11 +19,24 @@ adrs: [0057, 0076, 0077, 0078, 0079, 0080, 0081, 0082, 0211, 0212]
   - **Sets:** every set, a new one from a playlist;
   - **Search:** playlists, artists and tags first, then songs; the last searches kept.
   The account and settings are in a sheet from the avatar.
-- **The phone's own song page** (`PhoneSong.svelte`) and **set page** (`PhoneSet.svelte`: style, length, decks, the
-  running order, each hand-over's sheet with whose bass, the overview, saving the mix).
+- **A tap on a song opens the player** (ADR 0214): the song played, unless it's the one playing (never paused from a
+  list). The player (`PhonePlayer.svelte`) has:
+  - its tempo, key, quality and rating;
+  - its waveform with its cue points (`PhoneWave.svelte`, the seek bar; hot cues lettered on a rail, tapped to jump),
+    drawn by GLUE Home on the song's computer;
+  - the controls; Add to playlist, Song page, Artist, More; the queue.
+- **The phone's own song page** (`PhoneSong.svelte`, with the same waveform) and **set page** (`PhoneSet.svelte`):
+  - style, length, decks;
+  - the running order, dragged by each song's handle; each song's ⋯ with level ±1 dB, key lock, take out;
+  - songs added from a search;
+  - each hand-over's sheet with whose bass;
+  - the overview, saving the mix.
+  The set is the one every device has: opened as kept, at once; planned again from GLUE Home's waveforms, never from
+  songs downloaded (ADR 0214).
 - **A Filter sheet** on lists of songs.
 - **Gluey in the bar.**
-- **Next:** GLUE Home streams a set to the phone (ADR 0213), and the app checked on the user's iPhone.
+- **GLUE Home streams a set to the phone** (ADR 0213, 0.86).
+- **Next:** a set's file made by GLUE Home for the phone; playing with the screen locked (ADR 0210 spike 4).
 
 ## What it does
 GLUE on a phone, in its browser for now:

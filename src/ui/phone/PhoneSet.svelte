@@ -1,8 +1,9 @@
 <script lang="ts">
   /* A set on the phone (ADR 0199, 0212): the same plan as the desktop's set page (lib/sets/set), shaped by touch.
-     Its style, length and decks; the running order with each song's time, moved up or down; between songs the
-     hand-over (its style, whose bass, its length, the next song earlier or later), heard from there; an overview of
-     the decks to seek in; play; and the mix saved as one file. GLUE Home mixes it when it can (ADR 0204, 0213). */
+     Its style, length and decks; the running order with each song's time, dragged by its handle or moved with ⋯, each
+     song's level and key lock, songs taken out or added (ADR 0214); between songs the hand-over (its style, whose bass,
+     its length, the next song earlier or later), heard from there; an overview of the decks to seek in; play; and the
+     mix saved as one file. GLUE Home mixes it when it can (ADR 0204, 0213), and draws the waveforms planning needs. */
   import { onDestroy } from 'svelte';
   import { lib } from '../../lib/library.svelte';
   import { app } from '../../lib/app.svelte';
@@ -18,6 +19,7 @@
   import { keyLabel } from '../../core/audio/keys';
   import { fmtBpm } from '../../lib/bpm';
   import { tidy, type MenuEntry } from '../../lib/menu.svelte';
+  import { router, trackHref } from '../../lib/route.svelte';
   import CoverArt from '../library/CoverArt.svelte';
   import Icon from '../Icon.svelte';
   import Parts from '../Parts.svelte';
@@ -67,14 +69,23 @@
 
   /** The hand-over open in its sheet (after song `ho`). */
   let ho = $state<number | null>(null);
+  function setItem(i: number, patch: Partial<SetItem>) { if (plan) apply(plan.items.map((it, j) => j === i ? { ...it, ...patch } : it)); }
+  function level(i: number, by: number) { const t = plan?.items[i]?.trim ?? 0; setItem(i, { trim: Math.max(-12, Math.min(12, Math.round((t + by) * 10) / 10)) }); }
+  const lvl = (it: SetItem) => ((it.trim ?? 0) > 0 ? '+' : '') + (it.trim ?? 0) + ' dB';
   function songMenu(i: number): MenuEntry[] {
-    const n = plan?.items.length ?? 0;
+    const n = plan?.items.length ?? 0, it = plan?.items[i];
+    if (!it) return [];
     return tidy([
       { label: 'Play from here', attrs: { 'data-m': 'set-from' }, run: () => fromSong(i) },
+      { label: 'Louder', hint: lvl(it), attrs: { 'data-m': 'set-louder' }, run: () => level(i, 1) },
+      { label: 'Quieter', hint: lvl(it), attrs: { 'data-m': 'set-quieter' }, run: () => level(i, -1) },
+      { label: 'Key lock', checked: it.keyLock, attrs: { 'data-m': 'set-keylock' }, run: () => setItem(i, { keyLock: !it.keyLock }) },
+      { label: 'Its page', attrs: { 'data-m': 'set-page' }, run: () => router.go(trackHref(it.id, 'details')) },
       i > 0 && { label: 'Move up', attrs: { 'data-m': 'set-up' }, run: () => { preview.pause(); sets.reorder(i, i - 1); } },
       i < n - 1 && { label: 'Move down', attrs: { 'data-m': 'set-down' }, run: () => { preview.pause(); sets.reorder(i, i + 1); } },
       i > 0 && { label: 'First', attrs: { 'data-m': 'set-first' }, run: () => { preview.pause(); sets.reorder(i, 0); } },
       i < n - 1 && { label: 'Last', attrs: { 'data-m': 'set-last' }, run: () => { preview.pause(); sets.reorder(i, n - 1); } },
+      n > 1 && { label: 'Take out of the set', attrs: { 'data-m': 'set-remove' }, danger: true, run: () => { preview.pause(); void sets.remove(it.id); } },
     ]);
   }
 
@@ -87,6 +98,46 @@
     if (preview.playing) preview.seek(at); else void preview.play(at);
   }
   const hue = (i: number) => (i * 47 + 200) % 360;
+
+  // Dragging a song by its handle (≡): the others make room; dropped, the set is planned in that order.
+  let ord = $state<HTMLOListElement>();
+  let dragI = $state<number | null>(null), dragTo = $state<number | null>(null), dragDy = $state(0);
+  let dragY0 = 0, mids: number[] = [];
+  function gripDown(e: PointerEvent, i: number) {
+    if (!ord || sets.busy) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    mids = [...ord.querySelectorAll<HTMLElement>('li.song')].map(el => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; });
+    dragI = i; dragTo = i; dragY0 = e.clientY; dragDy = 0;
+  }
+  function gripMove(e: PointerEvent) {
+    if (dragI == null) return;
+    dragDy = e.clientY - dragY0;
+    const y = mids[dragI] + dragDy;
+    let k = 0;
+    for (let j = 0; j < mids.length; j++) if (j !== dragI && y > mids[j]) k++;
+    dragTo = k;
+  }
+  function gripUp() {
+    const from = dragI, to = dragTo;
+    dragI = dragTo = null; dragDy = 0;
+    if (from != null && to != null && from !== to) { preview.pause(); void sets.reorder(from, to); }
+  }
+
+  // Adding songs: a search over the collection; each tapped goes at the end, and the set is planned again.
+  let picking = $state(false), q = $state('');
+  const found = $derived.by(() => {
+    void lib.version;
+    if (!picking || !plan) return [];
+    const inSet = new Set(list?.items ?? []), words = q.toLowerCase().split(/\s+/).filter(Boolean), out: { id: string; title: string; by: string }[] = [];
+    for (const t of lib.store?.tracks.values() ?? []) {
+      if (inSet.has(t.id) || t.status === 'missing') continue;
+      const hay = ((t.title || t.fileName) + ' ' + t.artist + ' ' + t.album).toLowerCase();
+      if (words.every(w => hay.includes(w))) out.push({ id: t.id, title: t.title || t.fileName, by: t.artist });
+      if (out.length >= 60) break;
+    }
+    return out;
+  });
   let chooseLen = $state(false);
 </script>
 
@@ -96,6 +147,7 @@
   {:else if !plan}
     <div class="wait" role="status"><span class="spin" aria-hidden="true"></span><p>{sets.message || (sets.status === 'error' ? 'Couldn’t plan this set.' : 'Planning the set…')}</p></div>
   {:else}
+    {#if sets.busy || sets.notice}<p class="note" class:warn={!sets.busy} id="set-notice" role="status">{#if sets.busy}<span class="spin" aria-hidden="true"></span>{/if}{sets.busy ? sets.message || 'Planning the set again…' : sets.notice}</p>{/if}
     <header class="head">
       <p class="sum"><b class="mono" id="set-length-shown">{clock(length)}</b><Parts items={[plan.items.length + ' songs', plan.decks + ' decks']} /></p>
       <div class="seg" role="radiogroup" aria-label="Style">
@@ -127,10 +179,12 @@
       <span class="by" id="set-by">{preview.loading ? 'Getting ready…' : preview.error ? preview.error : preview.by === 'home' ? 'Mixed by GLUE Home' + (preview.computer ? ' on ' + preview.computer : '') : preview.why || 'Mixed on this device'}</span>
     </div>
 
-    <ol class="order" id="set-order">
+    <div class="sh"><h3>Running order</h3><button type="button" class="see" id="set-add" disabled={sets.busy} onclick={() => { q = ''; picking = true; }}><Icon name="plus" /> Add songs</button></div>
+    <ol class="order" id="set-order" bind:this={ord}>
       {#each plan.items as it, i (it.id + ':' + i)}
         {@const t = tr(it.id)}
-        <li class="song" class:now={i === playingIdx && preview.frame > 0} data-i={i}>
+        <li class="song" class:now={i === playingIdx && preview.frame > 0} class:dragged={dragI === i} class:gap-before={dragI != null && dragI !== i && dragTo === i && dragTo < dragI} class:gap-after={dragI != null && dragI !== i && dragTo === i && dragTo > dragI} style:--dy={dragI === i ? dragDy + 'px' : '0px'} data-i={i}>
+          <span class="grip" role="button" tabindex="-1" aria-label={'Drag to move ' + name(it.id)} onpointerdown={e => gripDown(e, i)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10M3 8h10M3 11h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
           <span class="when mono">{clock(times[i] ?? 0)}</span>
           {#if t}<CoverArt {t} px={42} />{/if}
           <button type="button" class="txt" onclick={() => fromSong(i)}>
@@ -161,6 +215,20 @@
   {/if}
 </div>
 
+{#if picking}
+  <div class="scrim" role="presentation" onclick={() => (picking = false)}></div>
+  <div class="sheet pick" id="set-picker" role="dialog" aria-modal="true" aria-label="Add songs to the set">
+    <header><span class="grab" aria-hidden="true"></span><p class="who"><b>Add songs</b></p><button type="button" class="done" onclick={() => (picking = false)}>Done</button></header>
+    <!-- svelte-ignore a11y_autofocus (the sheet is for typing) -->
+    <input type="search" id="set-pick-q" placeholder="Title, artist or album" bind:value={q} autofocus>
+    {#if sets.busy}<p class="sum">{sets.message || 'Planning the set again…'}</p>{/if}
+    <ul class="found">
+      {#each found as f (f.id)}<li><button type="button" data-add={f.id} disabled={sets.busy} onclick={() => void sets.add([f.id])}><span><b>{f.title}</b><small>{f.by}</small></span><Icon name="plus" /></button></li>
+      {:else}<li class="none">{q ? 'No songs match.' : 'Every song is in the set.'}</li>{/each}
+    </ul>
+  </div>
+{/if}
+
 {#if ho != null && plan?.items[ho + 1]}
   {@const i = ho}
   {@const a = plan.items[i]}
@@ -188,6 +256,26 @@
 {/if}
 
 <style>
+  .sh { display: flex; align-items: center; justify-content: space-between; margin: 16px 16px 4px; }
+  .sh h3 { margin: 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .sh .see { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; color: var(--accent); font-size: 15px; cursor: pointer; }
+  .sh .see:disabled { color: var(--muted); }
+  .grip { display: grid; place-items: center; width: 30px; height: 44px; flex: none; color: var(--muted); touch-action: none; cursor: grab; }
+  .grip svg { width: 18px; height: 18px; }
+  .song.dragged { transform: translateY(var(--dy)); z-index: 3; position: relative; background: var(--raised); box-shadow: var(--shadow-pop); }
+  .song.gap-before { box-shadow: inset 0 3px 0 var(--accent); }
+  .song.gap-after { box-shadow: inset 0 -3px 0 var(--accent); }
+  .pick input { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font-size: 16px; }
+  .found { list-style: none; margin: 0; padding: 0 0 20px; overflow-y: auto; min-height: 0; }
+  .found button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer; }
+  .found button > span { flex: 1; min-width: 0; display: grid; }
+  .found b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .found small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .found :global(svg) { color: var(--accent); width: 18px; height: 18px; }
+  .found .none { color: var(--muted); padding: 12px 8px; }
+  .note { display: flex; align-items: center; gap: 8px; margin: 8px 16px 0; padding: 10px 12px; border-radius: 10px; background: var(--surface); color: var(--ink-2); font-size: 13.5px; }
+  .note.warn { color: var(--warn, var(--ink)); border: 1px solid var(--line-2); }
+  .note .spin { width: 14px; height: 14px; flex: none; }
   .pset { display: grid; gap: 16px; margin: 0 -14px; padding-bottom: 8px; }
   .muted { color: var(--muted); padding: 20px; }
   .wait { display: grid; justify-items: center; gap: 12px; padding: 40px 20px; color: var(--ink-2); text-align: center; }

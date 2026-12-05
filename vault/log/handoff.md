@@ -24,7 +24,40 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-12-05, later): GLUE on the phone as a companion app (ADR 0212), sets streamed from GLUE Home 0.86 (ADR 0213)
+## Latest (2026-12-05, evening): one set on every device, GLUE Home 0.87 draws waveforms, the phone's player (ADR 0214)
+- **The user's feedback** on the iPhone:
+  - "everything works pretty well";
+  - sets sat on "Placing beat grids" (the phone downloaded every song to place grids);
+  - one version of each set on every device;
+  - basic set edits on the phone;
+  - "touching a track should open the player page … a visual of the waveform and cuepoints".
+- **Done (website on `main`, GLUE Home 0.87):**
+  - a set opens as kept, at once, on every device (`SetPlan.of`, `planFits`); planned again only when its playlist
+    changed or the user asks;
+  - GLUE Home draws full waveforms (`wave`; glue-audio's `waveform`, byte for byte the browser's); a device never
+    downloads a song to plan;
+  - the phone: a tap opens the player with the waveform and cue points as the seek bar; the song page has the waveform;
+    the set page has dragging, level, key lock, take out and Add songs.
+- **How "edited anywhere, done by GLUE Home" was read:** edits are saved on the playlist from whichever device and
+  carried by the sync (seconds); GLUE Home does the work that needs the songs (waveforms, the mix). Planning itself
+  stays in the page: it's quick, and GLUE Home writing sets would clash with the open tab's lease (ADR 0214,
+  alternatives).
+- **Waiting on the user:**
+  - GLUE Home 0.87 on the desktop (it updates itself);
+  - on the iPhone: a set opens at once; one changed on the phone shows on the desktop and back; the player's waveform
+    and cues;
+  - from before: playing with the screen locked (spike 4); whether iOS's WebKit plays the Opus stream
+    (**[UNVERIFIED]**).
+- **Known:**
+  - an export made on the phone still mixes there (it gathers the songs);
+  - `e2e/library.spec.ts:2290` (sending to GLUE Home) still to look into;
+  - lossy songs' waveforms differ a hair between the browser's decoder and GLUE Home's (Symphonia): a set planned
+    again from one or the other can place a grid a few ms apart.
+- **Next:**
+  - a remote export (GLUE Home sends the mix as FLAC; the share sheet on iOS);
+  - spike 4, then the iPad.
+
+## Earlier (2026-12-05, later): GLUE on the phone as a companion app (ADR 0212), sets streamed from GLUE Home 0.86 (ADR 0213)
 - **The user's ask:** "it feels like the mobile version of the website not a full fledged app … feature the desktop
   features like playlists and song management, set creation … no need for the splash page just a login page. the icon
   could be improved". Their choices: one phone design (the app and phone browsers); tabs Home, Library, Playlists,

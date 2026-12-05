@@ -148,23 +148,33 @@ test('a phone signs in and the account’s collection opens by itself: songs str
   expect(asked.every(u => /^https:\/\/(api\.deezer\.com|itunes\.apple\.com|musicbrainz\.org|coverartarchive\.org|e-cdns-images\.dzcdn\.net)\//.test(u))).toBe(true);
   const row = page.locator('#phone-songs .row', { hasText: 'Manyaro' });
   await expect(row).not.toHaveClass(/off/, { timeout: 20_000 });
+  // The streams' addresses as the player asks for them (the last one is the song playing: the answer stays open while
+  // it plays, as an HTTP stream's does).
+  const streamAsked: string[] = [];
+  page.on('request', r => { if (r.url().includes('/__stream/')) streamAsked.push(r.url()); });
   await row.click();
-  await expect(page.locator('#phone-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
+  // A tap opens the player (ADR 0214).
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some(e => e.name.includes('/__stream/')))).toBe(true);
   // Both ends asked GLUE Cloud for the relay before connecting.
   expect(turnAsked).toContain('phone');
   expect(turnAsked).toContain('home');
-  await page.click('#phone-play');
+  await page.click('#phone-big-play');
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Play');
+  // Its waveform, drawn by GLUE Home on the desktop (the song stays there).
+  await expect(page.locator('#player-wave')).toHaveAttribute('data-wave', 'ready', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Close the player' }).click();
   // A song's bytes come as they arrive (ADR 0174), in several pieces behind one answer: asked as Safari does (the
   // whole song at once) and as Chrome does (from a place to the end), they're the file's, byte for byte.
   const flacRow = page.locator('#phone-songs .row', { hasText: 'Genorale' });
-  // Its stream's address, as the player asks for it (the answer stays open while it plays, as an HTTP stream's does).
-  const streamAsked: string[] = [];
-  page.on('request', r => { if (r.url().includes('/__stream/')) streamAsked.push(r.url()); });
+  // (Its few seconds over, the song before may have handed over to this one, paused: a tap then only opens the player.)
+  const already = (await page.locator('#phone-now').textContent())?.includes('Genorale');
   await flacRow.click();
-  await expect(page.locator('#phone-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
+  if (already) await page.click('#phone-big-play');
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
   await expect.poll(() => streamAsked.length, { timeout: 30_000 }).toBeGreaterThan(0);
-  await page.click('#phone-play');
+  await page.click('#phone-big-play');
+  await page.getByRole('button', { name: 'Close the player' }).click();
   const flac = readFileSync(fixture('flac-96k-24.flac'));
   const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
   const fetched = await page.evaluate(async ([total, src]) => {
@@ -212,15 +222,18 @@ test('a phone signs in and the account’s collection opens by itself: songs str
   // An AIFF (this browser doesn't play AIFF) streams too, as WAV worked out a piece at a time (ADR 0088):
   // it plays with no whole-song download first.
   const aiffRow = page.locator('#phone-songs .row', { hasText: 'Aiffy' });
+  const aiffAlready = (await page.locator('#phone-now').textContent())?.includes('Aiffy');
   await aiffRow.click();
-  await expect(page.locator('#phone-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
+  if (aiffAlready) await page.click('#phone-big-play');
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 30_000 });
   // GLUE Home was asked for parts of it (range), never for the whole song (get).
   const served = () => home.evaluate(() => Object.keys((window as unknown as { __status?: { served?: Record<string, unknown> } }).__status?.served ?? {}));
   await expect.poll(served, { timeout: 10_000 }).toContain('range');
   await home.waitForTimeout(2500);
   expect(await served()).not.toContain('get');
   await expect(page.locator('#phone')).not.toContainText('getting it from');
-  await page.click('#phone-play');
+  await page.click('#phone-big-play');
+  await page.getByRole('button', { name: 'Close the player' }).click();
 
   // A rating, from the song's sheet, goes up to the account's copy (every device takes it in).
   await row.locator('.dots').click();

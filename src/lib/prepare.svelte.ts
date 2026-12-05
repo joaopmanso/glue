@@ -3,15 +3,12 @@
    the edits, saved on the track (lib.setPrep). */
 import { lib } from './library.svelte';
 import { dupes } from './dupes.svelte';
-import { waveformOf } from './analysis';
-import { jobOf } from './audioJob';
+import { waveFor } from './waves';
 import { type Waveform } from '../core/audio/waveform';
 import { gridFor } from '../core/sets/grid';
 import { bpmInUse } from '../core/library/bpm';
 import { mainOf } from './cues';
 import { anchorAt, nudge, retempo, tapBpm, type Grid } from '../core/library/grid';
-import { loadWaveform, writeWaveform } from '../store/waveform';
-import * as platform from '../platform';
 import type { Track } from '../store/types';
 import type { CuePoint } from '../core/interop/types';
 
@@ -27,13 +24,8 @@ class Prepare {
   async open(t: Track) {
     if (this.trackId === t.id && (this.status === 'ready' || this.status === 'loading')) return;
     this.trackId = t.id; this.wave = null; this.placed.clear(); this.status = 'loading'; this.error = '';
-    const s = lib.store, dir = await platform.cacheDir(), file = { size: t.size, mtime: t.mtime };
     try {
-      let w = s && dir ? await loadWaveform(dir, s.meta.id, t.id, file) : null;
-      if (!w) {
-        w = await waveformOf(jobOf(await lib.fileFor(t)));
-        if (s && dir) void writeWaveform(dir, s.meta.id, t.id, file, w).catch(e => console.warn('Couldn’t keep the waveform', e));
-      }
+      const w = await waveFor(t);
       if (this.trackId !== t.id) return;
       this.wave = w; this.status = 'ready';
     } catch (e) {

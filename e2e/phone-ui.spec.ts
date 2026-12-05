@@ -57,15 +57,35 @@ test('the library on a phone: tabs, songs, the player, sheets, playlists, browsi
   await start(page, errors);
   const all = page.locator('#phone-library [data-view="all"]');
 
-  // All tracks: two-line rows; a tap plays, and the mini player shows it.
+  // All tracks: two-line rows; a tap plays and opens the player (ADR 0214): the song, its facts, its waveform (the
+  // seek bar), the controls, what to do with it, what comes next.
   await all.click();
   await expect(page.locator('#phone-title')).toHaveText('All tracks');
   const rows = page.locator('#phone-songs .row');
   await expect(rows).toHaveCount(4);
   await rows.filter({ hasText: 'Fixture FLAC' }).click();
-  await expect(page.locator('#phone-now')).toHaveText('Fixture FLAC', { timeout: 20_000 });
-  await expect(page.locator('#phone-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
-  await page.click('#phone-play');
+  const full = page.locator('#phone-player');
+  await expect(full).toBeVisible();
+  await expect(full.locator('.who')).toContainText('Fixture FLAC');
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Pause', { timeout: 20_000 });
+  await page.click('#phone-big-play');
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Play');
+  await expect(full.locator('.who')).toContainText('Fixture FLAC');
+  await expect(page.locator('#player-wave')).toHaveAttribute('data-wave', 'ready', { timeout: 30_000 });
+  for (const b of ['#player-add', '#player-song', '#player-more']) await expect(page.locator(b)).toBeVisible();
+  // Tapped past halfway along, the waveform seeks there.
+  const slider = page.locator('#player-wave [role="slider"]');
+  const box = (await slider.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(async () => Number(await slider.getAttribute('aria-valuenow')) / Number(await slider.getAttribute('aria-valuemax'))).toBeGreaterThan(0.45);
+  if (shots) await page.screenshot({ path: shots + '/phone-player-wave.png' });
+  // The song playing, tapped again: the player opens, the song isn't paused or played.
+  await page.getByRole('button', { name: 'Close the player' }).click();
+  await expect(page.locator('#phone-now')).toHaveText('Fixture FLAC');
+  await rows.filter({ hasText: 'Fixture FLAC' }).click();
+  await expect(full).toBeVisible();
+  await expect(page.locator('#phone-big-play')).toHaveAttribute('aria-label', 'Play');
+  await page.getByRole('button', { name: 'Close the player' }).click();
   await expect(page.locator('#phone-play')).toHaveAttribute('aria-label', 'Play');
 
   // The full player: the song, its controls, what comes next; it closes again.

@@ -3,7 +3,7 @@
    crosses the link. Against a stand-in GLUE Cloud and the test's GLUE Home (its real engine, e2e/fakeHome.ts). */
 import { test as base, expect, type Page } from '@playwright/test';
 import { launch } from './launch';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TAURI_MOCK } from './tauri-mock';
@@ -106,6 +106,16 @@ test('a set on the phone is mixed by the desktop’s GLUE Home and streamed as O
   await expect.poll(async () => (await page.locator('#phone-set .time').textContent())?.split(' / ')[0], { timeout: 45_000, intervals: [1000] }).toMatch(/^0:(2[3-9]|[3-5]d)$/);
   await page.click('#set-play');
   await expect(page.locator('#set-play')).toHaveAttribute('aria-label', 'Play');
+  // Planned again on the phone (ADR 0214): from the songs' waveforms, made by GLUE Home on the desktop (kept in its
+  // cache); the songs stay there.
+  await page.click('#set-style-blend');
+  await expect(page.locator('#set-style-blend')).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
+  await expect(page.locator('#set-notice')).toHaveCount(0);
+  for (const id of ['sa1', 'sa2']) expect(existsSync(join(deskHome.fake.cacheDir, 'v', pid, cid, 'sa', id + '.bin')), id).toBe(true);
+  const served = await home.evaluate(() => Object.keys((window as unknown as { __status?: { served?: Record<string, unknown> } }).__status?.served ?? {}));
+  expect(served).toContain('wave');
+  expect(served).not.toContain('get');
+  expect(served).not.toContain('range');
   expect(errors).toEqual([]);
   await home.close();
   await deskHome.done();

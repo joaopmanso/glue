@@ -83,6 +83,38 @@ test('a set made and shaped on the phone', async ({ page }) => {
   await page.locator('#set-order .song').first().locator('.dots').click();
   await sheet.locator('[data-m="set-down"]').click();
   await expect(page.locator('#set-order .song').nth(1).locator('.txt b')).toHaveText(first!);
+  // Basic edits (ADR 0214): a song louder, dragged by its handle, taken out, and added back.
+  const songs = page.locator('#set-order .song');
+  const dB = async () => Number((await sheet.locator('[data-m="set-louder"]').textContent())!.match(/([+-]?\d+(\.\d+)?) dB/)![1]);
+  await songs.first().locator('.dots').click();
+  const was = await dB();
+  await sheet.locator('[data-m="set-louder"]').click();
+  await songs.first().locator('.dots').click();
+  expect(await dB()).toBeCloseTo(was + 1, 5);
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
+  const last = (await songs.nth(2).locator('.txt b').textContent())!;
+  const grip = (await songs.nth(2).locator('.grip').boundingBox())!, top = (await songs.first().boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2, top.y + 4, { steps: 8 });
+  await page.mouse.up();
+  await expect(songs.first().locator('.txt b')).toHaveText(last);
+  await songs.first().locator('.dots').click();
+  await sheet.locator('[data-m="set-remove"]').click();
+  await expect(songs).toHaveCount(2);
+  await page.click('#set-add');
+  await page.fill('#set-pick-q', last.slice(0, 6));
+  await page.locator('#set-picker [data-add]', { hasText: last }).click();
+  await expect(songs).toHaveCount(3);
+  await expect(songs.nth(2).locator('.txt b')).toHaveText(last);
+  await page.locator('#set-picker .done').click();
+  // Opened again, it's the set as left: kept, not planned again.
+  await tab('sets').click();
+  await page.locator('#phone-sets [data-set]').click();
+  await expect(songs).toHaveCount(3);
+  await expect(songs.nth(2).locator('.txt b')).toHaveText(last);
+  await expect(page.locator('#set-style-single')).toHaveAttribute('aria-checked', 'true');
   if (shots) await page.screenshot({ path: shots + '/phone-set.png', fullPage: true });
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(wide).toBe(0);

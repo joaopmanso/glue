@@ -1,14 +1,14 @@
 /* The set open at #/set/<id> (ADR 0199, 0200): a playlist laid out as a mix, planned from its songs' grids and sound
-   profiles, kept on the playlist (`List.set`). */
+   profiles, kept on the playlist (List.set). One set on every device (ADR 0214): opened as kept while the playlist is
+   as it was planned from (planFits), planned again only when the playlist changed or the user asks. What planning needs
+   of a song on another computer (its waveform) comes from GLUE Home there, never the song itself. */
 import { lib } from '../library.svelte';
 import { mainOf } from '../cues';
 import { bpmOf } from '../bpm';
-import { waveformOf } from '../analysis';
-import { jobOf } from '../audioJob';
-import { loadWaveform, writeWaveform } from '../../store/waveform';
-import * as platform from '../../platform';
+import { keptWave, waveFor } from '../waves';
 import { gridFor } from '../../core/sets/grid';
 import { planSet, type PlanSong } from '../../core/sets/plan';
+import { planFits } from '../../core/sets/fits';
 import { curveOf } from '../../core/audio/sound';
 import { likeness } from '../../core/library/energy';
 import { auto } from '../auto.svelte';
@@ -17,16 +17,22 @@ import type { SetPlan, SetStyle } from '../../core/sets/types';
 import type { List, Track } from '../../store/types';
 
 interface Snap { plan: SetPlan; order: string[] }
+type Choices = Parameters<typeof planSet>[1];
+const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 class Sets {
   listId = $state<string | null>(null);
   plan = $state.raw<SetPlan | null>(null);
   status = $state<'idle' | 'planning' | 'ready' | 'error'>('idle');
-  /** What's happening while planning ("Placing beat grids 3 of 12"), or why it failed. */
+  /** What's happening while planning ("Getting the waveforms from GLUE Home on Desktop: 3 of 12"), or why it failed. */
   message = $state('');
+  /** Said over a set that's open: why it can't be planned again now. */
+  notice = $state('');
+  /** Planning again (a style chosen, a song moved) is waiting for the songs' waveforms. */
+  busy = $state(false);
   /** Each song's waveform, for the lanes (and the grids placed on it). */
   waves = $state.raw(new Map<string, Waveform>());
-  /** Waveforms still being made, in the background ("3 of 12"), or ''. */
+  /** Waveforms still being had, in the background ("3 of 12"), or ''. */
   drawing = $state('');
   /** Earlier and undone versions: the plan and the playlist's order with it. */
   private past = $state.raw<Snap[]>([]);
@@ -34,39 +40,57 @@ class Sets {
   /** The version before a drag, recorded when it ends. */
   private grabbed: Snap | null = null;
   private gen = 0;
+  private asked = new Map<string, Promise<Waveform>>();
 
   list(): List | null { return this.listId ? lib.store?.lists.get(this.listId) ?? null : null; }
 
-  /** Open a playlist's set: its plan as kept, or a new one (Continuous, 2 decks, each song's tempo, key lock). */
+  /** Open a playlist's set: as kept while it fits the playlist (at once: its songs' grids are in it), else planned (the
+      kept one's choices, or Continuous, 2 decks, each song's tempo, key lock). */
   async open(listId: string) {
     if (this.listId === listId && this.status !== 'idle') return;
-    this.listId = listId; this.plan = null; this.waves = new Map(); this.status = 'planning'; this.message = ''; this.past = []; this.future = []; this.grabbed = null;
+    this.listId = listId; this.plan = null; this.waves = new Map(); this.status = 'planning'; this.message = ''; this.notice = ''; this.busy = false; this.past = []; this.future = []; this.grabbed = null;
     const g = ++this.gen;
     const l = this.list();
     if (!l) { this.status = 'error'; this.message = 'This playlist isn’t here.'; return; }
     try {
-      await this.loadWaves(l.items, 'grids');
-      if (this.listId !== listId || g !== this.gen) return;
-      // The plan kept on the playlist, while its songs are the ones it has, in its order (songs that can't be planned,
-      // without a tempo or a length, are left out of either).
-      const plannable = l.items.filter(id => { const t = lib.store?.tracks.get(id); return !!t && !!this.songOf(t); });
-      // A length asked for leaves the last songs out: then its songs are the first ones.
-      const ids = l.set?.items.map(i => i.id).join(), kept = l.set && ids === (l.set.length ? plannable.slice(0, l.set.items.length) : plannable).join() ? l.set : null;
-      if (!kept) {
-        // A new plan reads every song's drops from its waveform: made now where there's none yet.
-        await this.loadWaves(l.items, 'drops', g);
-        if (this.listId !== listId || g !== this.gen) return;
+      if (l.set && planFits(l.set, l.items)) { this.plan = l.set; this.status = 'ready'; void this.loadWaves(l.items, false, g); return; }
+      // Planned (again): every song's waveform first, its grid placed on it and its drops read from it.
+      const why = await this.loadWaves(l.items, true, g);
+      if (g !== this.gen) return;
+      if (why) {
+        if (!l.set) throw new Error('This set can’t be planned yet: ' + lower(why));
+        // The kept one, as it was: planned again once the songs' waveforms can be had.
+        this.plan = l.set; this.status = 'ready'; this.notice = 'The playlist changed since this set was planned, and it can’t be planned again yet: ' + lower(why);
+        void this.loadWaves(l.items, false, g);
+        return;
       }
-      this.plan = kept ?? this.make(l, { style: 'blend', decks: 2, tempo: { mode: 'songs' }, keyLock: true });
-      if (!kept) this.save();
+      this.plan = this.make(l, l.set ? this.choicesOf(l.set) : { style: 'blend', decks: 2, tempo: { mode: 'songs' }, keyLock: true });
+      this.save();
       this.status = 'ready';
-      void this.loadWaves(l.items, 'background', g);
-    } catch (e) { if (this.listId === listId) { this.status = 'error'; this.message = (e as Error).message; } }
+      void this.loadWaves(l.items, false, g);
+    } catch (e) { if (g === this.gen) { this.status = 'error'; this.message = (e as Error).message; } }
   }
-  close() { this.gen++; this.listId = null; this.plan = null; this.status = 'idle'; this.waves = new Map(); this.drawing = ''; this.past = []; this.future = []; }
+  close() { this.gen++; this.listId = null; this.plan = null; this.status = 'idle'; this.waves = new Map(); this.drawing = ''; this.notice = ''; this.busy = false; this.past = []; this.future = []; }
 
-  /** Plan it again in another way (style, decks, tempo, key lock); the playlist's order as it is now. */
-  replan(o: Partial<{ style: SetStyle; decks: 2 | 3; tempo: SetPlan['tempo']; keyLock: boolean; length: number | null }>) {
+  private choicesOf(p: SetPlan): Choices { return { style: p.style, decks: p.decks, tempo: p.tempo, keyLock: p.items[0]?.keyLock ?? true, length: p.length ?? null }; }
+
+  /** Every song's waveform before planning again: false, with the notice saying why, when one can't be had. */
+  private async readyToPlan(ids: string[]): Promise<boolean> {
+    if (this.busy) return false;
+    const g = this.gen;
+    this.busy = true; this.notice = '';
+    try {
+      const why = await this.loadWaves(ids, true, g);
+      if (g !== this.gen) return false;
+      if (why) { this.notice = 'Can’t plan the set again: ' + lower(why); return false; }
+      return true;
+    } finally { if (g === this.gen) this.busy = false; }
+  }
+
+  /** Plan it again in another way (style, decks, tempo, key lock, length); the playlist's order as it is now. */
+  async replan(o: Partial<{ style: SetStyle; decks: 2 | 3; tempo: SetPlan['tempo']; keyLock: boolean; length: number | null }>) {
+    const l0 = this.list();
+    if (!l0 || !this.plan || !await this.readyToPlan(l0.items)) return;
     const l = this.list(), p = this.plan;
     if (!l || !p) return;
     this.record();
@@ -74,11 +98,11 @@ class Sets {
     this.save();
   }
 
-  private make(l: List, o: Parameters<typeof planSet>[1]): SetPlan {
+  private make(l: List, o: Choices): SetPlan {
     const songs = l.items.map(id => lib.store?.tracks.get(id)).filter((t): t is Track => !!t).map(t => this.songOf(t)).filter((s): s is PlanSong => !!s);
     if (!songs.length) throw new Error('None of these songs has a tempo yet: they need their analysis first.');
     const sp = auto.sound();
-    return planSet(songs, { ...o, like: (a, b) => likeness(sp.timbre.get(a), sp.timbre.get(b)) });
+    return { ...planSet(songs, { ...o, like: (a, b) => likeness(sp.timbre.get(a), sp.timbre.get(b)) }), of: [...l.items] };
   }
   /** How alike two songs sound, 0 … 1 (null: not known). */
   like(a: string, b: string): number | null { const sp = auto.sound(); return likeness(sp.timbre.get(a), sp.timbre.get(b)); }
@@ -95,31 +119,42 @@ class Sets {
     };
   }
 
-  /** The songs' waveforms, from the cache, else made: 'grids' only those whose grid must be placed on one, 'drops'
-      every song's (planning waits for either), 'background' every song's, each shown as it comes. */
-  private async loadWaves(ids: string[], mode: 'grids' | 'drops' | 'background', g = this.gen) {
-    const needed = mode !== 'background';
-    const s = lib.store, dir = await platform.cacheDir();
+  /** The songs' waveforms: kept, else from GLUE Home (another computer's song), else made here from the file, each shown
+      as it comes. `needed`: planning waits on them (the message counts); else in the background (`drawing`). Resolves
+      to why a song on another computer couldn't be had (planning can't do without it), or null. */
+  private async loadWaves(ids: string[], needed: boolean, g = this.gen): Promise<string | null> {
+    const s = lib.store;
     const tracks = ids.map(id => s?.tracks.get(id)).filter((t): t is Track => !!t && t.status === 'linked' && !this.waves.has(t.id));
-    const want = mode === 'grids' ? tracks.filter(t => t.prep?.beat0 == null && !mainOf(t.id)?.grid) : tracks;
     const put = (id: string, w: Waveform) => { if (g === this.gen) { const m = new Map(this.waves); m.set(id, w); this.waves = m; } };
-    // The cached ones first (quick), then the rest made one by one.
+    // The kept ones first (quick), then the rest one by one.
     const make: Track[] = [];
     for (const t of tracks) {
-      const w = s && dir ? await loadWaveform(dir, s.meta.id, t.id, { size: t.size, mtime: t.mtime }).catch(() => null) : null;
-      if (g !== this.gen) return;
-      if (w) put(t.id, w); else if (want.includes(t)) make.push(t);
+      const w = await keptWave(t);
+      if (g !== this.gen) return null;
+      if (w) put(t.id, w); else make.push(t);
     }
-    let i = 0;
+    let i = 0, why: string | null = null;
     for (const t of make) {
-      if (g !== this.gen) return;
+      if (g !== this.gen) return null;
       i++;
-      if (needed) this.message = (mode === 'grids' ? 'Placing beat grids: ' : 'Finding the drops: ') + i + ' of ' + make.length; else this.drawing = i + ' of ' + make.length;
-      // A file the tab can't read (GLUE Home has it): no waveform, the song drawn as a line.
-      const w = await lib.fileFor(t).then(f => waveformOf(jobOf(f))).catch(() => null);
-      if (w) { put(t.id, w); if (s && dir) void writeWaveform(dir, s.meta.id, t.id, { size: t.size, mtime: t.mtime }, w).catch(() => {}); }
+      if (this.waves.has(t.id)) continue;
+      if (needed) this.message = (t.remote ? 'Getting the waveforms from GLUE Home on ' + t.remote.name : 'Reading the songs') + ': ' + i + ' of ' + make.length;
+      else this.drawing = i + ' of ' + make.length;
+      try { put(t.id, await this.wave(t)); }
+      catch (e) {
+        // A song this device reads itself that can't be: drawn as a line, its first beat guessed. One on another
+        // computer: its GLUE Home must draw it.
+        if (t.remote && !why) { why = (e as Error).message || 'GLUE Home on ' + t.remote.name + ' couldn’t draw ' + (t.title || t.fileName) + '.'; if (needed) break; }
+      }
     }
     if (g === this.gen) { if (needed) this.message = ''; else this.drawing = ''; }
+    return why;
+  }
+  /** One song's waveform, asked for once while it's on its way. */
+  private wave(t: Track): Promise<Waveform> {
+    let p = this.asked.get(t.id);
+    if (!p) { p = waveFor(t).finally(() => this.asked.delete(t.id)); this.asked.set(t.id, p); }
+    return p;
   }
 
   // ---- shaping it by hand, with undo ----
@@ -150,17 +185,31 @@ class Sets {
   }
 
   /** The playlist's songs in another order (song `from` put at `to`): the set planned again in that order. */
-  reorder(from: number, to: number) {
-    const l = this.list(), p = this.plan;
-    if (!l || !p || from === to) return;
-    const ids = p.items.map(i => i.id), [moved] = ids.splice(from, 1);
+  async reorder(from: number, to: number) {
+    const p0 = this.plan;
+    if (!p0 || from === to) return;
+    const ids = p0.items.map(i => i.id), [moved] = ids.splice(from, 1);
     ids.splice(to, 0, moved);
-    // The playlist's other songs (left out of the set) keep their places after these.
-    const rest = l.items.filter(id => !ids.includes(id)), order = [...ids, ...rest];
+    await this.reshape(l => [...ids, ...l.items.filter(id => !ids.includes(id))]);
+  }
+  /** A song taken out of the set: out of the playlist too (the set is the playlist mixed), planned again. */
+  async remove(id: string) { await this.reshape(l => l.items.filter(x => x !== id)); }
+  /** Songs added at the end of the set (and the playlist), planned again. */
+  async add(ids: string[]) { await this.reshape(l => [...l.items, ...ids.filter(id => !l.items.includes(id))]); }
+  /** The playlist's songs in a new order or set of songs, and the set planned again from them (its choices kept). */
+  private async reshape(order: (l: List) => string[]) {
+    const l0 = this.list();
+    if (!l0 || !this.plan) return;
+    const want = order(l0);
+    if (!await this.readyToPlan(want)) return;
+    const l = this.list(), p = this.plan;
+    if (!l || !p) return;
+    const next = { ...l, items: order(l) };
+    let plan: SetPlan;
+    try { plan = this.make(next, this.choicesOf(p)); } catch (e) { this.notice = (e as Error).message; return; }
     this.record();
-    const next = { ...l, items: order };
-    this.plan = this.make(next, { style: p.style, decks: p.decks, tempo: p.tempo, keyLock: p.items[0]?.keyLock ?? true, length: p.length ?? null });
-    lib.store?.putList({ ...next, set: this.plan });
+    this.plan = plan;
+    lib.store?.putList({ ...next, set: plan });
   }
 
   save() {

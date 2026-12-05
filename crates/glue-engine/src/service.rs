@@ -290,7 +290,7 @@ impl<H: Host> Engine<H> {
       let done = format!("m/{pid}/{cid}.done");
       if cache.read_bytes(&done).ok().flatten().is_some() { continue; }
       let ids = meta["movedIds"].as_object().cloned().unwrap_or_default();
-      for k in ["t", "w", "d", "c"] { for a in HEX { for b in HEX {
+      for k in ["t", "w", "d", "c", "v"] { for a in HEX { for b in HEX {
         let at = format!("{k}/{pid}/{cid}/{}{}", *a as char, *b as char);
         for n in cache.list(&at, false).unwrap_or_default() {
           let (id, ext) = match n.find('.') { Some(i) => (&n[..i], &n[i..]), None => (n.as_str(), "") };
@@ -384,7 +384,7 @@ const AUTO_DIR: &str = "backups/auto";
 const AUTO_KEEP: usize = 14;
 const HEX: &[u8] = b"0123456789abcdef";
 /// The cache's kinds kept per song, under `<kind>/<profile>/<collection>/<shard>/<song id>.<ext>`.
-const CACHED: [&str; 6] = ["s", "t", "w", "d", "p", "c"];
+const CACHED: [&str; 7] = ["s", "t", "w", "d", "p", "c", "v"];
 /// A cache file younger than this stays, its song's record or not (2 days).
 const TIDY_GRACE_MS: i64 = 2 * 24 * 3600 * 1000;
 /// "1.2 GB", "340 MB".

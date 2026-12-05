@@ -129,3 +129,29 @@ fn the_test_engines_command_says_the_same() {
   assert_eq!(r["file"]["type"], "audio/mpeg");
   assert_eq!(r["file"]["range"], json!([0, 0]));
 }
+
+#[test]
+fn a_songs_full_waveform_made_once_then_kept_for_its_file() {
+  let (e, _h, cache, _, _) = setup("wave");
+  let (_, b, _) = data(e.answer(&SONG("wave")).unwrap());
+  let h = glue_audio::audio::waveform::waveform_header(&b).expect("the browser's waveform file");
+  assert_eq!((h["size"].as_f64(), h["mtime"].as_f64(), h["rate"].as_f64()), (Some(1000.0), Some(5.0), Some(150.0)));
+  let (n, env) = (h["n"].as_u64().unwrap() as usize, h["envN"].as_u64().unwrap() as usize);
+  assert!(n > 100 && env > 100);
+  let head = u32::from_le_bytes(b[..4].try_into().unwrap()) as usize;
+  assert_eq!(b.len(), 4 + head + 4 * n + env);
+  let kept = cache.join("v/p1/c1/ab/ab1.bin");
+  assert_eq!(std::fs::read(&kept).unwrap(), b);
+  // Kept: the same bytes, not made again (a marker written into the kept file comes back).
+  let mut marked = b.clone(); let last = marked.len() - 1; marked[last] ^= 1;
+  std::fs::write(&kept, &marked).unwrap();
+  assert_eq!(data(e.answer(&SONG("wave")).unwrap()).1, marked);
+  // Kept for another file (another date): made again.
+  let mut other = b.clone();
+  let text = String::from_utf8(other[4..4 + head].to_vec()).unwrap().replace("\"mtime\":5", "\"mtime\":6");
+  assert_eq!(text.len(), head);
+  other.splice(4..4 + head, text.into_bytes());
+  std::fs::write(&kept, &other).unwrap();
+  assert_eq!(data(e.answer(&SONG("wave")).unwrap()).1, b);
+  assert!(e.answer(&json!({ "t": "wave", "profile": "p1", "collection": "c1", "track": "zz9" })).is_err(), "a song that isn't there");
+}

@@ -50,6 +50,8 @@ export interface SetPlan {
   items: SetItem[];
   /** The length asked for (s): songs play shorter, and the last ones are left out, to fit (ADR 0202). */
   length?: number;
+  /** The playlist's songs, in order, when it was planned (ADR 0214): the plan is kept while the playlist is the same. */
+  of?: string[];
   /** When it was planned; `edited`: the user changed it since. */
   at: string;
   edited?: boolean;
