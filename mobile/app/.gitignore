@@ -1,0 +1,4 @@
+src-tauri/target/
+# The Xcode project: made on the Mac by `cargo tauri ios init` (app.sh), with the signing team written in. Kept out of
+# git until the app gains targets of its own (the watch, CarPlay: ADR 0210's spike 3).
+src-tauri/gen/

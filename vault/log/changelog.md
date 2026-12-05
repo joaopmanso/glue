@@ -5,6 +5,12 @@ updated: 2026-11-27
 
 Newest first. Each entry: date, milestone, what changed, links.
 
+## 2026-12-05 · GLUE on the iPhone: the app, and signing in through Safari (ADR 0211; branch `mobile`, the website and GLUE Cloud on `main`)
+- **Why:** the user: "it opens and analyses and plays. stem separation crashed it. I need google support to sync it with my glue home instance".
+- **The app** (`mobile/app`, Tauri 2): the live website in one window (`?app=ios`), Safari for links leaving GLUE, background audio declared; `mobile/scripts/app.sh` (`mac.sh app`) builds, signs in the Mac's logged-in session, installs over Wi-Fi and opens it. Tauri's CLI and CocoaPods on the Mac.
+- **Sign-in through Safari** (ADR 0211): in the app, "Sign in with Google" opens Safari with the hash of a secret the app keeps; Safari, signed in, gets a single-use code for it (`/v1/auth/app-code`, `app_codes`, migration 0013) and links back by `glueapp://`; the app trades the code and the secret (`/v1/auth/app`) for its own device, "GLUE app on iPhone". `AppSignIn.svelte`, `inApp()`, `appChallenge()`; tests in `tests/cloud.test.ts` and `e2e/appsignin.spec.ts`; help (`phone.md`).
+- **No stem separation in the app** for now: it closed the app (the web view's memory).
+
 ## 2026-12-04 · The mobile apps planned (ADR 0210 accepted; M11; branch `mobile`)
 - **Why:** the user asked for iOS and Android apps, with CarPlay, Apple Watch and Apple TV essential, tested through
   TestFlight.

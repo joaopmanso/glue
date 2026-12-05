@@ -47,6 +47,9 @@ fi
 . ~/.cargo/env
 rustup update stable
 rustc --version
+# The apps' builders: XcodeGen (GLUE Probe), CocoaPods and Tauri's CLI (GLUE for iPhone: app.sh).
+brew install xcodegen cocoapods
+have cargo-tauri || cargo install tauri-cli --version "^2.11" --locked
 
 say "5. Remote Login (SSH) and Screen Sharing, so the Windows computer can drive this Mac"
 # systemsetup needs Full Disk Access for Terminal on recent macOS; launchctl is the fallback.

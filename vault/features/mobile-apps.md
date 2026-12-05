@@ -6,7 +6,13 @@ adrs: [0057, 0210]
 ---
 # Mobile apps: iPhone, iPad, Apple TV, Apple Watch, CarPlay, Android
 
-## Now (2026-12-04, step 0 begun)
+## Now (2026-12-05, step 1 begun)
+- **GLUE for iPhone** (`mobile/app`, Tauri 2, bundle `io.github.joaopmanso.glue`): one window showing the live website
+  with `?app=ios` (`inApp()`), links leaving GLUE in Safari, background audio declared. Built, signed and installed from
+  Windows (`mac.sh app`). On the user's iPhone 17 (2026-12-05): it opens, analyses and plays; stem separation closed it
+  (the model outgrows the web view's memory), so the app doesn't offer it yet.
+- **Signing in** through Safari ([ADR 0211](../adr/0211-the-phone-app-signs-in-through-safari.md)): Google's sign-in
+  refuses app web views.
 - **Spike 2 passed** (CI, then the user's Mac mini): the core runs on iPhone, Apple TV and Apple Watch simulators, and builds for Android with its Kotlin bindings.
 - **On the user's iPhone 17** (iOS 27.0.1): GLUE Probe (`mobile/apple/Probe`, a small SwiftUI app made by XcodeGen) built, signed with the free Personal Team, installed over Wi-Fi and opened, all from Windows (`mac.sh probe`). The core decoded a 3-minute WAV picked from Files in 0.13 s (about 1,400× real time).
 - **Signing over SSH** fails: each SSH session gets its own, locked keychain. `mobile/scripts/gui.sh` runs the signing build as a one-off launchd job in the Mac's logged-in session, whose keychain is open; the user stays logged in on the Mac.

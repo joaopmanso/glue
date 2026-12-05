@@ -314,6 +314,30 @@ describe('computers and sessions (ADR 0091)', () => {
     expect((await call('POST', '/v1/devices/' + a.json.deviceId + '/same-computer', {}, c.json.access)).json).toEqual({ device: a.json.deviceId });
     expect((await call('POST', '/v1/auth/refresh', { refresh: c.json.refresh })).json.deviceId).toBe(a.json.deviceId);
   });
+  it('the phone app signs in through Safari (ADR 0211): a code for its challenge, once, within two minutes, with its secret', async () => {
+    const safari = await signIn({}, { deviceName: 'Safari on iPhone' });
+    const verifier = b64url(crypto.getRandomValues(new Uint8Array(32)));
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    expect((await call('POST', '/v1/auth/app-code', { challenge })).status).toBe(401);
+    expect((await call('POST', '/v1/auth/app-code', { challenge: 'short' }, safari.json.access)).status).toBe(400);
+    const code = (await call('POST', '/v1/auth/app-code', { challenge }, safari.json.access)).json.code as string;
+    // Without the secret, or with another, the code is useless (and stays unused).
+    expect((await call('POST', '/v1/auth/app', { code })).status).toBe(400);
+    expect((await call('POST', '/v1/auth/app', { code, verifier: b64url(new Uint8Array(32)) })).status).toBe(401);
+    // The app is a device of its own, not Safari's.
+    const app = await call('POST', '/v1/auth/app', { code, verifier, deviceName: 'GLUE on iPhone' });
+    expect(app.status).toBe(200);
+    expect(app.json.user.email).toBe('dj@example.com');
+    expect(app.json.deviceId).not.toBe(safari.json.deviceId);
+    expect((await call('POST', '/v1/auth/refresh', { refresh: app.json.refresh })).json.deviceId).toBe(app.json.deviceId);
+    // Once only; stale after two minutes; signing in again keeps the app's device.
+    expect((await call('POST', '/v1/auth/app', { code, verifier })).status).toBe(401);
+    const late = (await call('POST', '/v1/auth/app-code', { challenge }, safari.json.access)).json.code as string;
+    now += 2 * 60e3 + 1;
+    expect((await call('POST', '/v1/auth/app', { code: late, verifier })).status).toBe(401);
+    const again = (await call('POST', '/v1/auth/app-code', { challenge }, (await call('POST', '/v1/auth/refresh', { refresh: safari.json.refresh })).json.access)).json.code as string;
+    expect((await call('POST', '/v1/auth/app', { code: again, verifier, deviceId: app.json.deviceId })).json.deviceId).toBe(app.json.deviceId);
+  });
   it('GLUE Home signs its window in (ADR 0159): a code only it gets, once, within two minutes, as its computer', async () => {
     const edge = await signIn({}, { deviceName: 'Edge on Windows' });
     const home = (await call('POST', '/v1/pairing/claim', { code: (await call('POST', '/v1/pairing', {}, edge.json.access)).json.code, name: 'Desktop' })).json;

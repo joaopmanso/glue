@@ -15,24 +15,7 @@ sh "$ROOT/mobile/scripts/build-core.sh" >/dev/null
 TEAM=${TEAM:-$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | sed -n 's/.*teamID = \([A-Z0-9]*\);.*/\1/p' | head -1)}
 [ -n "$TEAM" ] || { echo "No team: sign in to Xcode → Settings → Accounts with your Apple ID."; exit 1; }
 
-# The device: the first physical iPhone (then iPad) that CoreDevice knows, connected by cable or Wi-Fi.
-if [ -z "${DEVICE:-}" ]; then
-  LIST=$(mktemp)
-  xcrun devicectl list devices --json-output "$LIST" >/dev/null
-  DEVICE=$(python3 - "$LIST" <<'EOF'
-import json, sys
-devs = json.load(open(sys.argv[1]))["result"]["devices"]
-def kind(d): return d.get("hardwareProperties", {}).get("deviceType", "")
-def ok(d): return d.get("hardwareProperties", {}).get("reality") == "physical"
-for want in ("iPhone", "iPad"):
-    for d in devs:
-        if ok(d) and kind(d) == want:
-            print(d["hardwareProperties"]["udid"]); sys.exit(0)
-sys.exit(1)
-EOF
-  ) || { echo "No iPhone or iPad paired: see mobile/README.md step 6."; exit 1; }
-  rm -f "$LIST"
-fi
+DEVICE=${DEVICE:-$(sh "$ROOT/mobile/scripts/device.sh")} || { echo "No iPhone or iPad paired: see mobile/README.md step 6."; exit 1; }
 
 cd "$APP"
 xcodegen generate --quiet
@@ -46,6 +29,6 @@ echo "== Installing"
 xcrun devicectl device install app --device "$DEVICE" "build/Build/Products/Debug-iphoneos/GLUE Probe.app"
 echo "== Opening"
 xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE" || {
-  echo "Installed, but the iPhone wouldn't open it yet. The first time, trust the developer on the iPhone:"
-  echo "Settings → General → VPN & Device Management → your Apple ID → Trust. Then open GLUE Probe."
+  echo "Installed, but the iPhone didn't open it (the reason is above). If it was locked: unlock it and open the app."
+  echo "The first time, trust the developer: Settings → General → VPN & Device Management → your Apple ID → Trust."
 }

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "default",
+  "description": "The app's window shows the live website, which calls nothing of the app's yet",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

@@ -21,7 +21,10 @@ The plan is [ADR 0210](../vault/adr/0210-apps-one-rust-core-web-ui-on-phones-nat
 - `apple/GlueCore`: the core as a Swift package. The Apple apps depend on it.
 - `scripts/build-core.sh`: builds the core for every Apple device into `apple/GlueCore` (on the Mac).
 - `scripts/test-core.sh`: the package's tests on the Mac, then on iPhone, Apple TV and Apple Watch simulators.
-- `scripts/mac.sh`: runs those (and installs, later) on the Mac mini from Windows.
+- `app`: GLUE for iPhone and iPad (Tauri 2): the live website in an app, with its own sign-in (through Safari) and
+  background audio. `scripts/app.sh` builds and installs it (on the Mac).
+- `apple/Probe`: GLUE Probe, the first app on the iPhone (the core decoding a song). `scripts/probe.sh`.
+- `scripts/mac.sh`: runs those on the Mac mini from Windows.
 - CI: `.github/workflows/mobile.yml` builds and tests the core on GitHub's Macs and for Android, on every push to the
   `mobile` branch.
 
@@ -129,6 +132,14 @@ It builds GLUE Probe, signs it with your Apple ID, installs it on the paired iPh
 - **The first time,** the iPhone asks you to trust your developer certificate: Settings → General → VPN & Device
   Management → your Apple ID → Trust.
 - **With a free Apple ID** the app stops opening after 7 days: run it again.
+
+### 5c. GLUE on the iPhone, from Windows
+```sh
+mobile/scripts/mac.sh app
+```
+It builds GLUE for iPhone (`mobile/app`: the live website in an app), signs it, installs it over Wi-Fi and opens it.
+Unlock the iPhone first, or open the app on it afterwards. Sign in with **Sign in with Google**: it goes through Safari
+and back ([ADR 0211](../vault/adr/0211-the-phone-app-signs-in-through-safari.md)).
 
 ### 6. Your devices, paired with the Mac (once each, at the Mac)
 - **iPhone and iPad:**

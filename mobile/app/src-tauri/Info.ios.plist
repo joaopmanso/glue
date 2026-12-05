@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged into the generated app's Info.plist by Tauri (ADR 0210). -->
+<plist version="1.0">
+<dict>
+  <!-- Playing on with the screen locked or GLUE in the background. -->
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>audio</string>
+  </array>
+  <!-- GLUE Home on this network (the local link, ADR 0048) and GLUE's connections to other devices. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>GLUE finds GLUE Home on your computers and plays your music from them.</string>
+</dict>
+</plist>

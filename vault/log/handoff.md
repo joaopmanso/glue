@@ -24,7 +24,16 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-12-04): the mobile apps planned and begun (ADR 0210; branch `mobile`)
+## Latest (2026-12-05): GLUE on the iPhone, signing in through Safari (ADR 0211)
+- **The app** (`mobile/app`, branch `mobile`): the live website in a Tauri window; `mobile/scripts/mac.sh app` builds,
+  signs (the Mac's logged-in session), installs over Wi-Fi and opens it. On the user's iPhone 17 it opens, analyses and
+  plays. Stem separation closed it: not offered in the app (`inApp()`).
+- **Sign-in through Safari** (ADR 0211): website and GLUE Cloud on `main` (the app shows the live site), migration 0013.
+- **Waiting on the user:** signing in on the iPhone (Sign in with Google → Safari → Open), then GLUE Home reached from
+  the app; and whether playback goes on with the screen locked (ADR 0210 spike 4).
+- **Next:** spike 4 (background audio from the web view, else the core's player), then the iPad (spike 1).
+
+## Earlier (2026-12-04): the mobile apps planned and begun (ADR 0210; branch `mobile`)
 - **The user's ask:** a full mobile app on iOS and Android, through TestFlight on their iPhone and iPad, built on their
   Mac mini (no iOS experience). All of GLUE's features, streaming and collection management improved. On Apple, the
   TV, the watch and CarPlay are essential.

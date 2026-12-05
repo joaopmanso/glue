@@ -46,6 +46,7 @@
   import GlueStick from './ui/GlueStick.svelte';
   import TopLoading from './ui/TopLoading.svelte';
   import AccountButton from './ui/AccountButton.svelte';
+  import AppSignIn from './ui/AppSignIn.svelte';
   import AdminView from './ui/AdminView.svelte';
   import PerfHud from './ui/PerfHud.svelte';
   import { perf } from './lib/perf';
@@ -240,6 +241,7 @@
 {#if inLibrary && !phone.active && (route.name === 'library' || route.name === 'track' || route.name === 'events' || route.name === 'event') && lib.onboarding !== 'music'}<LibPlayer />{/if}
 <DragTag />
 <TopLoading />
+{#if account.appChallenge || account.appLink}<AppSignIn />{/if}
 {#if perf.on}<PerfHud />{/if}
 {#if auto.open && inLibrary}<AutoPlaylist />{/if}
 {#if discogsBuild.open && inLibrary}<DiscogsBuilder />{/if}
