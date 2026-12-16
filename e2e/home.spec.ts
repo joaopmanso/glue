@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join, sep } from 'node:path';
+import net from 'node:net';
 import { TAURI_MOCK } from './tauri-mock';
 import { homeDisk } from './homeDisk';
 
@@ -252,6 +253,34 @@ test('GLUE Home takes a Discogs token, checks it with Discogs, and sends it ther
   await page.fill('#discogs-token', 'nope');
   await page.locator('#discogs-token').press('Tab');
   await expect(page.locator('#discogs-state')).toHaveClass(/bad/, { timeout: 15_000 });
+  await d.done();
+});
+
+test('GLUE Home lets music players on the network use GLUE, with a user name and password (ADR 0215)', async ({ page, request }) => {
+  const ctx = page.context();
+  await ctx.addInitScript(TAURI_MOCK);
+  const d = await homeDisk(LIBRARY);
+  await d.wire(ctx);
+  await ctx.addInitScript(({ g, lib }) => { const w = window as unknown as Record<string, unknown>; w.__glueFolder = g; w.__glue = lib; w.__disk = {}; }, { g: d.glue, lib: LIBRARY });
+  await page.goto(HOME + 'index.html');
+  await expect(page.locator('#glue-folder')).toHaveText(d.glue);
+  const port = String(await new Promise<number>(res => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as net.AddressInfo).port; s.close(() => res(p)); }); }));
+  await page.locator('#players-on').check();
+  await expect(page.locator('#players-state')).toContainText('Choose a user name and a password');
+  await page.fill('#players-port', port); await page.locator('#players-port').press('Tab');
+  await page.fill('#players-user', 'dj'); await page.locator('#players-user').press('Tab');
+  await page.fill('#players-password', 'sesame'); await page.locator('#players-password').press('Tab');
+  await expect(page.locator('#players-state')).toContainText('Open Subsonic', { timeout: 15_000 });
+  await expect(page.locator('#players-state')).toContainText('port ' + port);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('home-config')!).subsonic)).toEqual({ on: true, port: Number(port), user: 'dj', password: 'sesame' });
+  // A player logs in and sees the library's collection.
+  const r = await (await request.get(`http://127.0.0.1:${port}/rest/getMusicFolders.view?u=dj&p=sesame&v=1.16.1&c=e2e&f=json`)).json();
+  expect(r['subsonic-response'].status).toBe('ok');
+  expect(r['subsonic-response'].musicFolders.musicFolder.length).toBeGreaterThan(0);
+  expect((await (await request.get(`http://127.0.0.1:${port}/rest/ping.view?u=dj&p=wrong&f=json`)).json())['subsonic-response'].error.code).toBe(40);
+  // Off: closed.
+  await page.locator('#players-on').uncheck();
+  await expect.poll(async () => request.get(`http://127.0.0.1:${port}/rest/ping.view`, { timeout: 2000 }).then(() => 'open', () => 'closed'), { timeout: 15_000 }).toBe('closed');
   await d.done();
 });
 

@@ -167,6 +167,15 @@ cloud/shared/<cid>.json       sync cursor and waiting clashes; cloud/shared/<cid
   - Every route but `/hello` and `/connect` needs the token (full, or read-only).
   - Stopped (Stop in the tray or settings, `running: false`), it answers only GLUE Home's own windows: the website
     carries on in the browser as if GLUE Home were quit, and nothing runs in GLUE Home (ADR 0122).
+- **Music players on the home network** (`crates/glue-engine/src/subsonic.rs`, ADR 0215): an OpenSubsonic server for
+  Music Assistant and Subsonic apps.
+  - Off unless switched on in GLUE Home's settings (`subsonic: { on, port, user, password }`); on every address, port
+    4040 unless set; closed while GLUE Home is stopped. Logins by token, password or `enc:` password.
+  - Serves each shared collection as a music folder, with this computer's songs (artists and albums from their names)
+    and GLUE's playlists. Each set is a WAV song of "Mixed sets", mixed as it plays.
+  - A player's changes go through `Engine::edit`: ratings, favourites (the top-level playlist "Favourites"), playlists.
+  - The library is read from the engine's stores once per revision. GLUE Home's status says the port and the address
+    (`subsonic`).
 - **GLUE Home is Rust** (0.59, ADR 0160): its engine does the work, including its service (`crates/glue-engine/src/service.rs`:
   the status for the tray and the settings window, the Activity list, the timers: the shared sync 25 s after start then
   every minute and 2 s after an edit, the day's backups `backups/auto` (14 kept), a moved collection's cache followed,

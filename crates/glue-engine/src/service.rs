@@ -90,6 +90,7 @@ impl<H: Host> Engine<H> {
     let (background, analysing, engine, verify) = (self.background_json(), self.analysis_json(), self.status(), self.svc.check.json());
     let dj_xml = self.xml.lock().unwrap().status.clone();
     let dj_drive = self.drive.lock().unwrap().status.clone();
+    let subsonic = self.subsonic_json();
     let st = self.svc.st.lock().unwrap();
     let served: Map<String, Value> = st.served.iter().map(|(k, (c, m, b))| (k.clone(), json!({ "calls": c, "ms": m, "bytes": b }))).collect();
     json!({
@@ -99,6 +100,7 @@ impl<H: Host> Engine<H> {
       "library": st.library, "analysis": background, "analysing": analysing, "engine": engine,
       "verify": verify, "events": st.events.iter().cloned().collect::<Vec<_>>(), "reminders": st.reminders,
       "served": served, "sessions": room["sessions"], "computer": { "id": cfg["computer"], "why": cfg["computerWhy"].as_str().unwrap_or("") }, "djXml": dj_xml, "djDrive": dj_drive,
+      "subsonic": subsonic,
     })
   }
   /// Said now.
@@ -136,6 +138,7 @@ impl<H: Host> Engine<H> {
     self.room_start();
     self.find_folders();
     self.timers();
+    self.subsonic_follow();
     self.report();
   }
   /// Start, Stop or Restart (the tray, the window). Stopped, GLUE Home does nothing: offline, nothing analysed, synced or
@@ -144,6 +147,7 @@ impl<H: Host> Engine<H> {
   pub fn control(self: &Arc<Self>, what: &str) {
     let run = what != "stop";
     if running(&self.host.config()) != run { self.host.patch_config(&|_| Some(json!({ "running": run }))); }
+    self.subsonic_follow();
     if what == "stop" { self.room_stop(); self.event("Stopped: GLUE in the browser carries on by itself"); return; }
     if what == "restart" { self.forget(); self.analysis_restart(); }
     self.room_start();
@@ -161,6 +165,8 @@ impl<H: Host> Engine<H> {
     // A new Discogs token: checked, then the collection read with it (ADR 0186, 0187).
     if crate::discogs::token(before) != crate::discogs::token(after) { let me = self.clone(); std::thread::spawn(move || { me.discogs_check(); let _ = me.discogs_read(true); }); }
     if differ("deviceId") || differ("token") || running(before) != running(after) || before["api"].as_str().unwrap_or("") != after["api"].as_str().unwrap_or("") { self.room_start(); }
+    // Music players on the home network (ADR 0215): on, off, or another port.
+    if differ("subsonic") || running(before) != running(after) { self.subsonic_follow(); }
     self.report();
   }
 

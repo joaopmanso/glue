@@ -26,6 +26,9 @@ unicode-normalization = "0.1"
 base64 = "0.22"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 sha2 = "0.10"
+# Music players on the home network (subsonic.rs, ADR 0215): its HTTP server, and Subsonic's login tokens (md5).
+tiny_http = "0.12"
+md-5 = "0.10"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # GLUE Home's service (ADR 0160): reminders count this computer's local days, as the website does.
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

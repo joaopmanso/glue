@@ -1883,17 +1883,19 @@ dependencies = [
  "glue-store",
  "indexmap 2.14.2",
  "lofty",
+ "md-5",
  "regex",
  "rusqlite",
  "serde_json",
  "sha2",
+ "tiny_http",
  "unicode-normalization",
  "unsafe-libopus",
 ]
 
 [[package]]
 name = "glue-home"
-version = "0.87.0"
+version = "0.88.0"
 dependencies = [
  "getrandom 0.3.4",
  "glue-audio",

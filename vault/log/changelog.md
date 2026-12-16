@@ -1,9 +1,26 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-16
 ---
 # Changelog
 
 Newest first. Each entry: date, milestone, what changed, links.
+
+## 2026-12-16 · GLUE Home 0.88 serves Music Assistant and Subsonic apps (ADR 0215; M9)
+- **Why:** the user wanted GLUE as a source for Music Assistant in Home Assistant.
+- **The server** (`crates/glue-engine/src/subsonic.rs`): the OpenSubsonic API (1.16.1) on its own port (4040 unless
+  set), on every address, off unless switched on with a user name and password, closed while GLUE Home is stopped.
+  - **Served:** shared collections as music folders; this computer's songs, artists and albums; playlists by folder;
+    covers; songs as their files with byte ranges; each set as a WAV song of "Mixed sets", mixed as it plays.
+  - **Changed through the engine:** ratings, favourites (the playlist "Favourites"), playlists made, changed, renamed and
+    deleted. A playlist replaced by a player keeps another computer's songs; a DJ library's playlists are read only.
+  - **Checked against Music Assistant's provider source:** the empty-query `search3` sync, `getAlbumList2`,
+    `star` and `unstar`, `createPlaylist` with an id.
+  - Closing it frees the port at once (tiny_http's own wake-up connects to 0.0.0.0, which Windows refuses).
+- **GLUE Home's settings:** a Music players page (`#sec-players`) with the switch, user name, password and port, and
+  the address and steps for Music Assistant.
+- **Tests:** `crates/glue-engine/tests/subsonic.rs` (browsing, edits, HTTP with token login, ranges, a cover, a set as
+  WAV, closed and opened again); `e2e/home.spec.ts` (the settings, a login, closed when off).
+- **Help:** `glue-home.md`, "Music Assistant and other music players".
 
 ## 2026-12-05 · One set on every device, GLUE Home 0.87 draws waveforms, the phone's player (ADR 0214; M10, M7)
 - **Why:** the user, on the iPhone: sets stayed on "Placing beat grids" (the phone downloaded every song to place

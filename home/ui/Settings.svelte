@@ -47,6 +47,8 @@
     cfg = next;
     await bridge.saveConfig(next);
   }
+  /** The music players' settings (ADR 0215), changed by one field. */
+  const savePlayers = async (patch: NonNullable<HomeConfig['subsonic']>) => save({ subsonic: { ...$state.snapshot((await bridge.config())?.subsonic ?? cfg?.subsonic ?? {}), ...patch } });
   async function joined(j: Joined) {
     await save({ deviceId: j.deviceId, token: j.token, name: j.name, user: j.user, running: true });
     code = ''; error = '';
@@ -112,7 +114,7 @@
   }
 
   // The pages on the left jump to their section; the one in view is marked.
-  const PAGES = [{ id: 'service', name: 'Service' }, { id: 'now', name: 'Activity' }, { id: 'account', name: 'Account' }, { id: 'library', name: 'Library' }, { id: 'folders', name: 'Folders' }, { id: 'updates', name: 'Updates' }, { id: 'received', name: 'Received' }];
+  const PAGES = [{ id: 'service', name: 'Service' }, { id: 'now', name: 'Activity' }, { id: 'account', name: 'Account' }, { id: 'library', name: 'Library' }, { id: 'players', name: 'Music players' }, { id: 'folders', name: 'Folders' }, { id: 'updates', name: 'Updates' }, { id: 'received', name: 'Received' }];
   let page = $state('service'), pane = $state<HTMLElement>();
   // A page chosen stays chosen while the pane scrolls to it (the spy would pick the one above a short last
   // section on the way).
@@ -462,6 +464,28 @@
         {/if}
       </section>
 
+      <!-- ADR 0215: GLUE as an OpenSubsonic server for Music Assistant and Subsonic apps on this network. -->
+      <section id="sec-players">
+        <h2>Music players</h2>
+        <p class="fine">Music Assistant (in Home Assistant) and Subsonic apps on your network can play your GLUE library: its songs, playlists, favourites and ratings, and your sets mixed by GLUE Home. Music goes only from this computer to them.</p>
+        <label class="check"><input type="checkbox" id="players-on" checked={!!cfg?.subsonic?.on} onchange={e => void savePlayers({ on: e.currentTarget.checked })}> Let music players on this network use GLUE</label>
+        <div class="players">
+          <label>User name<input id="players-user" autocomplete="off" spellcheck="false" value={cfg?.subsonic?.user ?? ''} onchange={e => void savePlayers({ user: e.currentTarget.value.trim() })}></label>
+          <label>Password<input id="players-password" type="password" autocomplete="new-password" spellcheck="false" value={cfg?.subsonic?.password ?? ''} onchange={e => void savePlayers({ password: e.currentTarget.value })}></label>
+          <label>Port<input id="players-port" type="number" min="1024" max="65535" value={cfg?.subsonic?.port ?? 4040} onchange={e => void savePlayers({ port: Number(e.currentTarget.value) || 4040 })}></label>
+        </div>
+        {#if cfg?.subsonic?.on}
+          {@const sv = status?.subsonic}
+          <p class="fine" id="players-state" class:bad={!!sv?.error || !cfg.subsonic.user || !cfg.subsonic.password}>
+            {#if !cfg.subsonic.user || !cfg.subsonic.password}Choose a user name and a password: the players log in with them.
+            {:else if sv?.error}{sv.error}
+            {:else if sv?.port}On. In Music Assistant: Settings › Music providers › Add › <b>Open Subsonic</b>; server <code>http://{sv.addresses[0] ?? 'this-computer'}</code>, port <code>{sv.port}</code>, and this user name and password.
+            {:else if status && !status.running}Off while GLUE Home is stopped.
+            {:else}Starting…{/if}
+          </p>
+        {/if}
+      </section>
+
       <section id="sec-folders">
         <h2>Folders</h2>
         <div class="frow">
@@ -627,6 +651,9 @@
   .discogs input { background: var(--ground); border: 1px solid var(--line-2); border-radius: 4px; color: var(--ink); padding: 5px 8px; font: 12.5px var(--font-mono); }
   .discogs .bad, #dj-xml-state.bad { color: var(--warn); }
   .link.inline { padding: 0; font-size: inherit; }
+  .players { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 8px; margin: 8px 0 4px; }
+  .players label { display: grid; gap: 3px; font-size: 12.5px; color: var(--muted); }
+  #players-state.bad { color: var(--warn); }
   .remind { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; margin-top: 4px; border-top: 1px solid var(--line); }
   .frow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 8px 0; border-top: 1px solid var(--line); }
   .frow:first-of-type { border-top: 0; padding-top: 0; }

@@ -11,7 +11,8 @@
 //! - the shared collections synced with GLUE Cloud (`sync.rs`, `shared.rs`, ADR 0155);
 //! - the answers to the account's other devices (`answers.rs`, `covers.rs`, `incoming.rs`, ADR 0156);
 //! - the account's signaling room and the sessions with other devices, which computer this is (`room.rs`,
-//!   `sessions.rs`, `ice.rs`, `identity.rs`, ADR 0158).
+//!   `sessions.rs`, `ice.rs`, `identity.rs`, ADR 0158);
+//! - the library served to music players on the home network, as an OpenSubsonic server (`subsonic.rs`, ADR 0215).
 //!
 //! No Tauri: the app is a `Host`. `glue-engine-test` serves it to the e2e tests.
 pub mod analyse;
@@ -40,6 +41,7 @@ pub mod sets;
 pub mod opus;
 pub mod shared;
 pub mod service;
+pub mod subsonic;
 pub mod reminders;
 pub mod repairs;
 pub mod sync;
@@ -232,6 +234,8 @@ pub struct Engine<H: Host> {
   pub(crate) drive: Mutex<djdrive::DriveState>,
   /// The sets mixed here (sets.rs, ADR 0204).
   pub(crate) sets: sets::Sets,
+  /// GLUE as a music server for players on the home network (subsonic.rs, ADR 0215).
+  pub(crate) subsonic: subsonic::Serve,
 }
 
 fn key(p: &str, c: &str) -> Key { (p.to_string(), c.to_string()) }
@@ -254,7 +258,7 @@ pub fn changed_over(cur: Option<&Value>, mine: &Value, was: Option<&Value>) -> V
 
 impl<H: Host> Engine<H> {
   pub fn new(glue: PathBuf, cache: PathBuf, host: H) -> Arc<Self> {
-    let e = Arc::new(Engine { glue: std::sync::RwLock::new(glue), cache, host, stores: Mutex::new(HashMap::new()), feed: Mutex::new(Feed::default()), woke: Condvar::new(), jobs: Mutex::new(None), running_jobs: Mutex::new(false), written: Mutex::new(HashMap::new()), looked_at: Mutex::new(HashMap::new()), queue: Default::default(), searches: Default::default(), me: Mutex::new(Weak::new()), syncing: Mutex::new(()), counted: Default::default(), devices: Default::default(), room: Default::default(), svc: Default::default(), dupes: Default::default(), rechecked: Default::default(), tidied: Default::default(), dj: Default::default(), dj_one: Mutex::new(()), dj_ticking: Default::default(), xml: Default::default(), drive: Default::default(), sets: Default::default() });
+    let e = Arc::new(Engine { glue: std::sync::RwLock::new(glue), cache, host, stores: Mutex::new(HashMap::new()), feed: Mutex::new(Feed::default()), woke: Condvar::new(), jobs: Mutex::new(None), running_jobs: Mutex::new(false), written: Mutex::new(HashMap::new()), looked_at: Mutex::new(HashMap::new()), queue: Default::default(), searches: Default::default(), me: Mutex::new(Weak::new()), syncing: Mutex::new(()), counted: Default::default(), devices: Default::default(), room: Default::default(), svc: Default::default(), dupes: Default::default(), rechecked: Default::default(), tidied: Default::default(), dj: Default::default(), dj_one: Mutex::new(()), dj_ticking: Default::default(), xml: Default::default(), drive: Default::default(), sets: Default::default(), subsonic: Default::default() });
     *e.me.lock().unwrap() = Arc::downgrade(&e);
     e
   }

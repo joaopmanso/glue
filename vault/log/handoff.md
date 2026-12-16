@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-16
 ---
 # Handoff: where things stand
 
@@ -24,7 +24,20 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-12-05, evening): one set on every device, GLUE Home 0.87 draws waveforms, the phone's player (ADR 0214)
+## Latest (2026-12-16): GLUE Home 0.88 serves Music Assistant and Subsonic apps (ADR 0215)
+- **The user's ask:** "I have Music Assistant in Home Assistant. I want to be able to use Glue server as a source for
+  it." They chose GLUE Home speaking OpenSubsonic, off by default, with a password, sets as playlists.
+- **Done (GLUE Home 0.88):** the OpenSubsonic server in the engine (`subsonic.rs`), GLUE Home's Music players
+  settings, the help ("Music Assistant and other music players"), [feature](../features/music-players.md).
+- **Waiting on the user:**
+  - GLUE Home 0.88 on the desktop (it updates itself); then Music players › on, a user name and a password, and allow
+    GLUE Home through Windows' firewall on private networks when asked;
+  - in Music Assistant: add **Open Subsonic** with `http://<the desktop's address>`, port 4040 and the login; check the
+    library syncs, songs play and seek, a set plays, and a star shows in GLUE's Favourites.
+  - **[UNVERIFIED]** with a real Music Assistant: built from its provider's source and tested against our own client.
+- **Next:** what the user finds with Music Assistant; from before, a remote export and spike 4.
+
+## Earlier (2026-12-05, evening): one set on every device, GLUE Home 0.87 draws waveforms, the phone's player (ADR 0214)
 - **The user's feedback** on the iPhone:
   - "everything works pretty well";
   - sets sat on "Placing beat grids" (the phone downloaded every song to place grids);

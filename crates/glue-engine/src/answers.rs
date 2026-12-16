@@ -305,7 +305,7 @@ impl<H: Host> Engine<H> {
     out.sort();
     out
   }
-  fn art(&self, hash: &str, px: u32) -> Option<Vec<u8>> { if safe_hash(hash) { self.cache_bytes(&format!("a/{hash}-{px}.jpg")) } else { None } }
+  pub(crate) fn art(&self, hash: &str, px: u32) -> Option<Vec<u8>> { if safe_hash(hash) { self.cache_bytes(&format!("a/{hash}-{px}.jpg")) } else { None } }
   /// A song's cover hash ('' none): known, or read from its tags now (only the tags; the cover and the hash kept).
   pub fn cover_hash(&self, p: &str, c: &str, id: &str, cfg: &Value) -> Result<String, String> {
     if let Some(b) = self.cache_bytes(&key("c", p, c, id, "txt")) { return Ok(String::from_utf8_lossy(&b).into_owned()); }

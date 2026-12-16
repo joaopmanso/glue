@@ -1,7 +1,7 @@
 ---
 title: GLUE Home
 summary: The app for your computer: analysis with the browser closed, songs on your other devices, the drag dock.
-keywords: glue home, app, window, desktop, open library, browser, tray, first run, setup, guide, glue folder, sign in, playing, slow to start, hard disk, sleep, session, connected, devices connected, most at once, disconnect, engine, background, stream, drag dock, incoming, stop, start, restart, download, windows, mac
+keywords: glue home, music assistant, home assistant, subsonic, opensubsonic, navidrome, music players, server, app, window, desktop, open library, browser, tray, first run, setup, guide, glue folder, sign in, playing, slow to start, hard disk, sleep, session, connected, devices connected, most at once, disconnect, engine, background, stream, drag dock, incoming, stop, start, restart, download, windows, mac
 tour: glue-home
 order: 12
 ---
@@ -44,6 +44,14 @@ Each of your other devices keeps a private connection with GLUE Home while GLUE 
 
 ## Covers from Discogs
 Songs whose tags have no cover get one looked up by GLUE Home (Deezer, iTunes, MusicBrainz). For vinyl and white labels, add **Discogs**: in GLUE Home's settings, paste a personal access token from Discogs (Settings › Developers on discogs.com). GLUE Home checks it and says **Connected as** your Discogs name. The token stays on this computer and goes only to Discogs. Songs that found no cover before are looked up again.
+
+## Music Assistant and other music players
+Music Assistant (in Home Assistant) and Subsonic apps on your network can play your GLUE library, straight from this computer.
+- **Turn it on:** in GLUE Home's settings › **Music players**, switch it on and choose a user name and a password (and a port, if 4040 is taken). Windows asks once whether GLUE Home may accept connections: allow it on private networks.
+- **In Music Assistant:** Settings › Music providers › Add › **Open Subsonic**. The server is `http://` and this computer's address (GLUE Home shows it), the port, and your user name and password.
+- **What they see:** your collections' songs on this computer, their artists and albums, your playlists, ratings and favourites, and **Mixed sets**: each of your sets as one long song, mixed by GLUE Home as it plays.
+- **What they change, in GLUE:** a rating, a star (the song goes into the playlist **Favourites**), your playlists. A DJ library's playlists can't be changed there.
+- The login isn't encrypted, as with other home media servers: keep it to your home network. Without GLUE Home, Music Assistant can still read your music folders with its own file provider, but without GLUE's playlists, ratings or sets.
 
 ## Playing comes first
 A song you play, on this computer or streamed to another device, goes ahead of the analysis: the analysis pauses its reads while the song loads, and songs have a connection of their own to GLUE Home. If the first song after a while still takes several seconds, a hard disk may be waking up: Windows turns hard disks off when they've been idle (20 minutes, unless changed in Power Options), and spinning up takes the drive a few seconds.

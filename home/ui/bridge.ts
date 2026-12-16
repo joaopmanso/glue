@@ -49,6 +49,9 @@ export interface HomeConfig {
   /** GLUE’s own Engine DJ library’s folder (ADR 0196); false: none. */
   djDrive?: string | false | null;
   localToken?: string;          // what the website on this computer shows the local link (ADR 0048)
+  /** Music players on this network (Music Assistant, Subsonic apps) use GLUE (ADR 0215): off unless on; the port (4040
+      unless set) and the login they use (kept here only: Subsonic's logins need the password itself). */
+  subsonic?: { on?: boolean; port?: number; user?: string; password?: string };
   duplicates?: string | null;   // where duplicates the website puts aside go (ADR 0070)
   reminders?: boolean;          // notify of events that need music (ADR 0074; on unless false)
   maxSessions?: number;         // devices connected at once (ADR 0133; 5 unless set)
@@ -85,6 +88,8 @@ export interface Status { state: 'unpaired' | 'stopped' | 'connecting' | 'online
   /** What other devices asked since GLUE Home started, by kind (ADR 0083). */
   served?: Record<string, Activity>;
   /** The devices connected now (ADR 0133): one session per browser tab, at most `max`. */
+  /** Music players on this network (ADR 0215): the port it listens on (null: off), why it can't, this computer's address. */
+  subsonic?: { port: number | null; error: string | null; addresses: string[] };
   sessions?: { list: { key: string; name: string; since: number; last: number; calls: number; open: boolean }[]; max: number } }
 /** How many, the time spent (ms), the bytes. */
 export interface Activity { calls: number; ms: number; bytes: number }
