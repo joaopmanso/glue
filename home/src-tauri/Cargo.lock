@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "glue-home"
-version = "0.88.0"
+version = "0.88.1"
 dependencies = [
  "getrandom 0.3.4",
  "glue-audio",

@@ -1,7 +1,7 @@
 ---
 status: shipped
 milestone: M9
-updated: 2026-12-16
+updated: 2026-12-17
 adrs: [0215]
 ---
 # Music players (Music Assistant, Subsonic apps)
@@ -45,4 +45,11 @@ adrs: [0215]
   - streaming (`stream`, seeking by byte range);
   - favourites (`star` and `unstar`);
   - playlists (`createPlaylist` with an id to replace, `updatePlaylist`).
-- **[UNVERIFIED]** Not yet tried with a real Music Assistant.
+- **Tried with Music Assistant** (2026-12-17): it syncs and plays; playlists load from 0.88.1.
+
+## 2026-12-17 · Tried with the real Music Assistant (GLUE Home 0.88.1)
+- **The user:** it works; playlists failed to load: "field changed of type str is missing in playlist instance".
+- **Fixed:** the "Mixed sets" playlist lacked `changed`. libopensonic requires on a playlist `id`, `name`, `songCount`,
+  `duration`, `created`, `changed`; on an album `id`, `name`, `songCount`, `duration`, `created`; on a genre
+  `value`, `songCount`, `albumCount`; on a song `id`, `isDir`, `title`; a music folder's `id` is an int. All dates are
+  strings. The test checks playlists and albums.

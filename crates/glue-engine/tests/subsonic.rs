@@ -100,6 +100,12 @@ fn the_library_browsed_as_artists_albums_songs_and_playlists() {
   let lists = ok(ask(&e, "getPlaylists", &[]))["playlists"]["playlist"].clone();
   let named: Vec<(&str, u64, bool)> = lists.as_array().unwrap().iter().map(|l| (l["name"].as_str().unwrap(), l["songCount"].as_u64().unwrap(), l["readonly"].as_bool().unwrap())).collect();
   assert_eq!(named, vec![("Gigs / Friday", 2, false), ("From rekordbox", 1, true), ("Mixed sets", 1, true)]);
+  // What Music Assistant's library (libopensonic) requires of a playlist and an album, never missing or empty.
+  let albums = ok(ask(&e, "getAlbumList2", &[("type", "alphabeticalByName"), ("size", "500")]))["albumList2"]["album"].clone();
+  for (x, keys) in lists.as_array().unwrap().iter().map(|l| (l, &["id", "name", "songCount", "duration", "created", "changed"][..]))
+    .chain(albums.as_array().unwrap().iter().map(|a| (a, &["id", "name", "songCount", "duration", "created"][..]))) {
+    for k in keys { assert!(x.get(*k).is_some_and(|v| !v.is_null() && v.as_str() != Some("")), "{k} missing in {x}"); }
+  }
   let friday = ok(ask(&e, "getPlaylist", &[("id", lists[0]["id"].as_str().unwrap())]))["playlist"].clone();
   assert_eq!(titles(&friday["entry"]), vec!["Beta", "Alpha"]);
   let mixes = ok(ask(&e, "getPlaylist", &[("id", lists[2]["id"].as_str().unwrap())]))["playlist"]["entry"].clone();

@@ -98,6 +98,9 @@ struct Artist { key: String, name: String, albums: Vec<usize> }
 struct List { id: String, name: String, notes: String, items: Vec<String>, created: String, origin: bool }
 struct Mix { list: String, name: String, frames: usize, plan: Value, created: String }
 
+/// A date the players can read: required on playlists and albums, and never empty.
+fn stamp(s: &str) -> String { if s.is_empty() { "1970-01-01T00:00:00Z".into() } else { s.into() } }
+
 fn hash(s: &str) -> String {
   // FNV-1a, 64 bits: an album's or an artist's id from its name, the same every time.
   let mut h: u64 = 0xcbf29ce484222325;
@@ -151,7 +154,7 @@ impl Lib {
   fn album(&self, ix: usize) -> Value {
     let a = &self.albums[ix];
     let mut v = json!({ "id": self.aid(&a.key), "name": a.name, "title": a.name, "album": a.name, "artist": a.artist, "artistId": self.rid(&a.artist_key), "songCount": a.songs.len(),
-      "duration": a.duration.round() as i64, "created": a.added, "isDir": true, "parent": self.rid(&a.artist_key), "musicFolderId": self.folder,
+      "duration": a.duration.round() as i64, "created": stamp(&a.added), "isDir": true, "parent": self.rid(&a.artist_key), "musicFolderId": self.folder,
       "artists": [{ "id": self.rid(&a.artist_key), "name": a.artist }], "displayArtist": a.artist, "isCompilation": false, "sortName": sort_key(&a.name) });
     if let Some(s) = a.songs.first() { v["coverArt"] = json!(self.sid(&self.songs[*s].id)); }
     if let Some(y) = a.year { v["year"] = json!(y); }
@@ -164,7 +167,7 @@ impl Lib {
     let secs: f64 = self.mixes.iter().map(|x| x.frames as f64 / glue_sets::MIX_RATE).sum();
     let (aid, rid) = (self.aid("mixes"), self.rid("glue"));
     json!({ "id": aid, "name": MIXES, "title": MIXES, "album": MIXES, "artist": GLUE_ARTIST, "artistId": rid, "songCount": self.mixes.len(), "duration": secs.round() as i64,
-      "created": self.mixes.iter().map(|x| x.created.clone()).max().unwrap_or_default(), "isDir": true, "parent": rid, "musicFolderId": self.folder,
+      "created": stamp(&self.mixes.iter().map(|x| x.created.clone()).max().unwrap_or_default()), "isDir": true, "parent": rid, "musicFolderId": self.folder,
       "artists": [{ "id": rid, "name": GLUE_ARTIST }], "displayArtist": GLUE_ARTIST, "isCompilation": false, "sortName": "mixed sets" })
   }
   fn artist(&self, ix: usize) -> Value {
@@ -179,15 +182,16 @@ impl Lib {
   fn playlist(&self, l: &List, user: &str) -> Value {
     let e = self.entries(l);
     let secs: f64 = e.iter().map(|(_, s)| self.songs[*s].duration).sum();
-    let mut v = json!({ "id": self.lid(&l.id), "name": l.name, "owner": user, "public": false, "songCount": e.len(), "duration": secs.round() as i64, "created": l.created, "changed": l.created, "readonly": l.origin });
+    let mut v = json!({ "id": self.lid(&l.id), "name": l.name, "owner": user, "public": false, "songCount": e.len(), "duration": secs.round() as i64, "created": stamp(&l.created), "changed": stamp(&l.created), "readonly": l.origin });
     if !l.notes.is_empty() { v["comment"] = json!(l.notes); }
     if let Some((_, s)) = e.first() { v["coverArt"] = json!(self.sid(&self.songs[*s].id)); }
     v
   }
   fn mixes_playlist(&self, user: &str) -> Value {
     let secs: f64 = self.mixes.iter().map(|x| x.frames as f64 / glue_sets::MIX_RATE).sum();
+    let made = self.mixes.iter().map(|x| x.created.clone()).max().unwrap_or_default();
     json!({ "id": self.mixes_list(), "name": MIXES, "owner": user, "public": false, "songCount": self.mixes.len(), "duration": secs.round() as i64,
-      "created": self.mixes.iter().map(|x| x.created.clone()).max().unwrap_or_default(), "readonly": true, "comment": "Your sets, mixed by GLUE Home as you play them." })
+      "created": stamp(&made), "changed": stamp(&made), "readonly": true, "comment": "Your sets, mixed by GLUE Home as you play them." })
   }
 }
 

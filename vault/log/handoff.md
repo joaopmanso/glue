@@ -24,7 +24,13 @@ what's next. How GLUE works is in [SYSTEM.md](../SYSTEM.md); older notes are in 
 - **"Go on until all batches are done"** (the user, 2026-10-03, again 2026-10-05): done on 2026-10-07 (E5, 0.59.0). Each
   batch was released when its checks passed; new work is the user's to choose.
 
-## Latest (2026-12-16): GLUE Home 0.88 serves Music Assistant and Subsonic apps (ADR 0215)
+## Latest (2026-12-17): GLUE Home 0.88.1, Music Assistant's playlists load
+- **The user:** Music Assistant works with GLUE; its playlists failed ("field changed of type str is missing in
+  playlist instance"). Fixed in 0.88.1 (the "Mixed sets" playlist had no `changed`).
+- **Waiting on the user:** GLUE Home 0.88.1 on the desktop, then reload the provider in Music Assistant and check the
+  playlists, a set and a star.
+
+## Earlier (2026-12-16): GLUE Home 0.88 serves Music Assistant and Subsonic apps (ADR 0215)
 - **The user's ask:** "I have Music Assistant in Home Assistant. I want to be able to use Glue server as a source for
   it." They chose GLUE Home speaking OpenSubsonic, off by default, with a password, sets as playlists.
 - **Done (GLUE Home 0.88):** the OpenSubsonic server in the engine (`subsonic.rs`), GLUE Home's Music players

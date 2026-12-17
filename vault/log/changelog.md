@@ -1,9 +1,16 @@
 ---
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # Changelog
 
 Newest first. Each entry: date, milestone, what changed, links.
+
+## 2026-12-17 · GLUE Home 0.88.1: Music Assistant loads the playlists (ADR 0215; M9)
+- **The user:** "it works", but playlists failed with "field changed of type str is missing in playlist instance".
+- **Why:** the "Mixed sets" playlist had no `changed`, which Music Assistant's library (libopensonic) requires; an empty
+  `createdAt` could also have given an empty date.
+- **Fix:** every playlist has `created` and `changed`, every album `created`, never empty (1970 when GLUE has no date).
+  `crates/glue-engine/tests/subsonic.rs` now checks every playlist and album for libopensonic's required fields.
 
 ## 2026-12-16 · GLUE Home 0.88 serves Music Assistant and Subsonic apps (ADR 0215; M9)
 - **Why:** the user wanted GLUE as a source for Music Assistant in Home Assistant.
